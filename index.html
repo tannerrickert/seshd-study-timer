@@ -91,8 +91,8 @@
             <div class="break-card">
               <div class="break-icon" aria-hidden="true">☘</div>
               <div>
-                <h3>Break protection is on</h3>
-                <p>Your next break will begin after this focus session.</p>
+                <h3 id="protection-title">Break protection is off</h3>
+                <p id="protection-copy">Turn it on in Settings to give your breaks a full-screen countdown.</p>
               </div>
             </div>
 
@@ -113,7 +113,7 @@
           </div>
           <button class="dialog-close" type="button" id="close-settings" aria-label="Close settings">×</button>
         </div>
-        <p class="dialog-copy">Changes apply to the next timer you start and are saved on this computer.</p>
+        <p class="dialog-copy">Saved on this computer. A timer you haven't started updates right away; one in progress keeps its time and the new lengths apply next.</p>
         <div class="settings-fields">
           <label>Focus minutes <input id="focus-duration" type="number" min="1" max="180" required /></label>
           <label>Short break <input id="short-break-duration" type="number" min="1" max="60" required /></label>

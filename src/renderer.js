@@ -13,6 +13,8 @@ const todayFocusMinutes = document.querySelector('#today-focus-minutes');
 const nextUp = document.querySelector('#next-up');
 const todayDate = document.querySelector('#today-date');
 const breakWarning = document.querySelector('#break-warning');
+const protectionTitle = document.querySelector('#protection-title');
+const protectionCopy = document.querySelector('#protection-copy');
 const settingsDialog = document.querySelector('#settings-dialog');
 const settingsForm = document.querySelector('#settings-form');
 const settingsInputs = {
@@ -26,6 +28,7 @@ const settingsInputs = {
 const settingsKey = 'seshd-settings';
 const historyKey = 'seshd-focus-history';
 const timerStateKey = 'seshd-timer-state';
+const modes = ['focus', 'shortBreak', 'longBreak'];
 const defaults = { focus: 25, shortBreak: 5, longBreak: 15, sessionsPerCycle: 4, breakEnforcement: false };
 
 function readStoredJson(key, fallback) {
@@ -35,14 +38,20 @@ function readStoredJson(key, fallback) {
 let settings = { ...defaults, ...readStoredJson(settingsKey, {}) };
 let activeMode = 'focus';
 let currentSession = 1;
-let timeRemaining = settings.focus * 60;
+// Length of the current period, fixed when it begins so a settings change mid-session doesn't alter it.
+let periodSeconds = settings.focus * 60;
+let timeRemaining = periodSeconds;
+// Wall-clock time (ms) the running period ends; null while paused. The break window counts down to the same value.
+let endsAt = null;
 let timerInterval = null;
 let isBreakEnforced = false;
 
 function getDuration(mode) { return settings[mode] * 60; }
+function isRunning() { return endsAt !== null; }
+function secondsUntil(time) { return Math.max(0, Math.ceil((time - Date.now()) / 1000)); }
 
 function saveTimerState() {
-  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, timeRemaining, isBreakEnforced }));
+  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, periodSeconds, timeRemaining, endsAt, isBreakEnforced }));
 }
 
 function updateDate() {
@@ -50,9 +59,15 @@ function updateDate() {
 }
 
 function setBreakEnforcement(isEnforced) {
+  const wasEnforced = isBreakEnforced;
   isBreakEnforced = isEnforced;
   timerCard.classList.toggle('break-active', isEnforced);
   timerControls.forEach((button) => { button.disabled = isEnforced; });
+  if (isEnforced && isRunning()) {
+    window.seshdBreak?.start({ endsAt, type: activeMode === 'longBreak' ? 'long' : 'short' });
+  } else if (!isEnforced && wasEnforced) {
+    window.seshdBreak?.end();
+  }
 }
 
 function updateSessionLabel() {
@@ -72,6 +87,20 @@ function updateNextUp() {
   } else nextUp.textContent = `${settings.focus} minute focus session`;
 }
 
+function updateProtectionCard() {
+  if (settings.breakEnforcement) {
+    protectionTitle.textContent = 'Break protection is on';
+    protectionCopy.textContent = 'Your next break opens full screen when this focus session ends.';
+  } else {
+    protectionTitle.textContent = 'Break protection is off';
+    protectionCopy.textContent = 'Turn it on in Settings to give your breaks a full-screen countdown.';
+  }
+}
+
+function updateBreakWarning() {
+  breakWarning.hidden = !(activeMode === 'focus' && settings.breakEnforcement && isRunning() && timeRemaining <= 60);
+}
+
 function modeLabel() {
   return activeMode === 'shortBreak' ? 'short break' : activeMode === 'longBreak' ? 'long break' : 'focus';
 }
@@ -87,6 +116,14 @@ function updateDisplay() {
   timerDisplay.textContent = `${Math.floor(timeRemaining / 60)}:${String(timeRemaining % 60).padStart(2, '0')}`;
 }
 
+function updateModeButtons() {
+  modeButtons.forEach((button) => {
+    const isActive = button.dataset.mode === activeMode;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', isActive);
+  });
+}
+
 function updateDashboard() {
   const today = new Date().toDateString();
   const history = readStoredJson(historyKey, []).filter((entry) => entry.date === today);
@@ -94,91 +131,103 @@ function updateDashboard() {
   todayFocusMinutes.textContent = history.reduce((total, entry) => total + entry.minutes, 0);
 }
 
-function recordCompletedFocus() {
+function recordCompletedFocus(completedAt) {
   const history = readStoredJson(historyKey, []);
-  history.push({ date: new Date().toDateString(), minutes: settings.focus, completedAt: Date.now() });
+  history.push({ date: new Date(completedAt).toDateString(), minutes: Math.round(periodSeconds / 60), completedAt });
   localStorage.setItem(historyKey, JSON.stringify(history.slice(-500)));
   updateDashboard();
 }
 
-function finishTimer() {
+function stopInterval() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+// Begins ticking toward the already-set endsAt. tick() runs immediately, so an endsAt in the past completes at once.
+function runToEndsAt() {
+  stopInterval();
+  timerInterval = setInterval(tick, 250);
+  setToggleLabel(`Pause ${modeLabel()}`, 'Ⅱ');
+  saveTimerState();
+  tick();
+}
+
+// endedAt is when the period actually ended, which can be in the past if the app was closed.
+// The next period is timed from that moment, so a break that should already be under way resumes part-way through.
+function finishTimer(endedAt) {
+  stopInterval();
+  endsAt = null;
   if (activeMode === 'focus') {
-    recordCompletedFocus();
+    recordCompletedFocus(endedAt);
     const breakMode = currentSession === settings.sessionsPerCycle ? 'longBreak' : 'shortBreak';
-    setBreakEnforcement(settings.breakEnforcement);
-    selectMode(breakMode, settings.breakEnforcement);
-    if (settings.breakEnforcement) {
-      window.seshdBreak?.start({
-        durationSeconds: getDuration(breakMode),
-        type: breakMode === 'longBreak' ? 'long' : 'short',
-      });
-    }
-    startTimer();
-  } else if (activeMode === 'shortBreak') {
-    if (settings.breakEnforcement) window.seshdBreak?.end();
-    setBreakEnforcement(false);
-    currentSession += 1;
-    selectMode('focus');
+    selectMode(breakMode);
+    endsAt = endedAt + timeRemaining * 1000;
+    // When catching up after the app was closed, skip the lock for a break that has already ended.
+    if (settings.breakEnforcement && endsAt > Date.now()) setBreakEnforcement(true);
+    runToEndsAt();
   } else {
-    if (settings.breakEnforcement) window.seshdBreak?.end();
     setBreakEnforcement(false);
-    currentSession = 1;
+    currentSession = activeMode === 'shortBreak' ? currentSession + 1 : 1;
     selectMode('focus');
   }
 }
 
 function tick() {
-  timeRemaining = Math.max(0, timeRemaining - 1);
-  updateDisplay();
-  saveTimerState();
-  if (activeMode === 'focus' && settings.breakEnforcement && timeRemaining === 60) breakWarning.hidden = false;
-  if (timeRemaining === 0) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-    finishTimer();
+  if (!isRunning()) return;
+  const nextRemaining = secondsUntil(endsAt);
+  if (nextRemaining !== timeRemaining) {
+    timeRemaining = nextRemaining;
+    updateDisplay();
   }
+  updateBreakWarning();
+  if (timeRemaining === 0) finishTimer(endsAt);
 }
 
 function startTimer() {
-  if (timerInterval !== null) return;
-  timerInterval = setInterval(tick, 1000);
-  setToggleLabel(`Pause ${modeLabel()}`, 'Ⅱ');
+  if (isRunning()) return;
+  endsAt = Date.now() + timeRemaining * 1000;
+  runToEndsAt();
 }
 
 function pauseTimer() {
-  clearInterval(timerInterval);
-  timerInterval = null;
+  if (!isRunning()) return;
+  timeRemaining = secondsUntil(endsAt);
+  endsAt = null;
+  stopInterval();
+  updateDisplay();
+  updateBreakWarning();
   setToggleLabel(`Resume ${modeLabel()}`, '▶');
   saveTimerState();
 }
 
-function selectMode(mode, keepBreakEnforcement = false) {
-  pauseTimer();
+function selectMode(mode) {
+  stopInterval();
+  endsAt = null;
   activeMode = mode;
-  timeRemaining = getDuration(mode);
-  if (!keepBreakEnforcement) setBreakEnforcement(false);
-  breakWarning.hidden = true;
+  periodSeconds = getDuration(mode);
+  timeRemaining = periodSeconds;
+  setBreakEnforcement(false);
   updateDisplay();
+  updateBreakWarning();
   setStartLabel();
   updateSessionLabel();
   updateNextUp();
-  modeButtons.forEach((button) => {
-    const isActive = button.dataset.mode === activeMode;
-    button.classList.toggle('active', isActive);
-    button.setAttribute('aria-pressed', isActive);
-  });
+  updateModeButtons();
   saveTimerState();
 }
 
 function resetTimer() {
-  pauseTimer();
-  timeRemaining = getDuration(activeMode);
+  stopInterval();
+  endsAt = null;
+  periodSeconds = getDuration(activeMode);
+  timeRemaining = periodSeconds;
   updateDisplay();
+  updateBreakWarning();
   setStartLabel();
   saveTimerState();
 }
 
-function toggleTimer() { if (timerInterval === null) startTimer(); else pauseTimer(); }
+function toggleTimer() { if (isRunning()) pauseTimer(); else startTimer(); }
 
 function populateSettings() {
   settingsInputs.focus.value = settings.focus;
@@ -193,6 +242,7 @@ function openSettings() { populateSettings(); settingsDialog.showModal(); }
 function saveSettings(event) {
   event.preventDefault();
   if (!settingsForm.reportValidity()) return;
+  const timerUntouched = !isRunning() && timeRemaining === periodSeconds;
   settings = {
     focus: Number(settingsInputs.focus.value),
     shortBreak: Number(settingsInputs.shortBreak.value),
@@ -200,19 +250,43 @@ function saveSettings(event) {
     sessionsPerCycle: Number(settingsInputs.sessionsPerCycle.value),
     breakEnforcement: settingsInputs.breakEnforcement.checked,
   };
-  if (currentSession > settings.sessionsPerCycle) currentSession = 1;
   localStorage.setItem(settingsKey, JSON.stringify(settings));
-  selectMode(activeMode);
+  if (currentSession > settings.sessionsPerCycle) currentSession = 1;
+  // A timer that hasn't started picks up the new length; one in progress keeps counting.
+  if (timerUntouched) {
+    periodSeconds = getDuration(activeMode);
+    timeRemaining = periodSeconds;
+    updateDisplay();
+  }
+  if (isBreakEnforced && !settings.breakEnforcement) setBreakEnforcement(false);
+  updateSessionLabel();
+  updateNextUp();
+  updateProtectionCard();
+  updateBreakWarning();
+  saveTimerState();
   settingsDialog.close();
 }
 
 function restoreTimerState() {
   const stored = readStoredJson(timerStateKey, null);
-  if (!stored || !['focus', 'shortBreak', 'longBreak'].includes(stored.activeMode)) return;
+  if (!stored || !modes.includes(stored.activeMode)) return;
   activeMode = stored.activeMode;
-  currentSession = Math.min(Math.max(stored.currentSession || 1, 1), settings.sessionsPerCycle);
-  timeRemaining = Math.min(Math.max(stored.timeRemaining || getDuration(activeMode), 0), getDuration(activeMode));
-  setBreakEnforcement(Boolean(stored.isBreakEnforced));
+  currentSession = Math.min(Math.max(Number(stored.currentSession) || 1, 1), settings.sessionsPerCycle);
+  periodSeconds = Number(stored.periodSeconds) > 0 ? Number(stored.periodSeconds) : getDuration(activeMode);
+  const storedRemaining = Number(stored.timeRemaining);
+  timeRemaining = Number.isFinite(storedRemaining) ? Math.min(Math.max(Math.round(storedRemaining), 0), periodSeconds) : periodSeconds;
+  setStartLabel();
+  if (!Number.isFinite(stored.endsAt)) {
+    // Was paused (or saved by an older version without endsAt): restore paused, never locked.
+    if (timeRemaining < periodSeconds) setToggleLabel(`Resume ${modeLabel()}`, '▶');
+    return;
+  }
+  // Was running: keep counting against the wall clock, catching up on anything that finished while closed.
+  endsAt = stored.endsAt;
+  isBreakEnforced = Boolean(stored.isBreakEnforced) && activeMode !== 'focus';
+  runToEndsAt();
+  // Apply the lock's UI and reopen its window if the protected break is still under way.
+  setBreakEnforcement(isBreakEnforced && isRunning());
 }
 
 timerToggle.addEventListener('click', toggleTimer);
@@ -236,9 +310,8 @@ updateDisplay();
 updateSessionLabel();
 updateNextUp();
 updateDashboard();
-setStartLabel();
-modeButtons.forEach((button) => {
-  const isActive = button.dataset.mode === activeMode;
-  button.classList.toggle('active', isActive);
-  button.setAttribute('aria-pressed', isActive);
-});
+updateProtectionCard();
+updateBreakWarning();
+updateModeButtons();
+// Keep the date and today's totals correct if the app stays open past midnight.
+setInterval(() => { updateDate(); updateDashboard(); }, 60 * 1000);

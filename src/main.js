@@ -10,21 +10,28 @@ if (started) {
 let mainWindow;
 let breakWindow;
 let breakTimeout;
+let breakEndsAt;
 
 function closeBreakWindow() {
   clearTimeout(breakTimeout);
+  breakEndsAt = undefined;
   if (!breakWindow || breakWindow.isDestroyed()) return;
   const windowToClose = breakWindow;
   breakWindow = null;
   windowToClose.destroy();
 }
 
-function createBreakWindow({ durationSeconds, type }) {
+// endsAt is the renderer's wall-clock end time, so both windows count down to the same moment.
+function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType }) {
+  const now = Date.now();
+  const endsAt = Math.min(Math.max(Number(requestedEndsAt) || 0, now + 1000), now + 90 * 60 * 1000);
+  const type = requestedType === 'long' ? 'long' : 'short';
+  // The renderer re-sends start when it restores a protected break; keep the window that is already up.
+  if (breakWindow && !breakWindow.isDestroyed() && breakEndsAt === Number(requestedEndsAt)) return;
   closeBreakWindow();
-  const safeDuration = Math.min(Math.max(Number(durationSeconds) || 0, 1), 90 * 60);
-  const endsAt = Date.now() + safeDuration * 1000;
+  breakEndsAt = Number(requestedEndsAt);
   const targetDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-  breakWindow = new BrowserWindow({
+  const thisWindow = new BrowserWindow({
     x: targetDisplay.bounds.x,
     y: targetDisplay.bounds.y,
     width: targetDisplay.bounds.width,
@@ -41,17 +48,20 @@ function createBreakWindow({ durationSeconds, type }) {
     backgroundColor: '#101511',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
+  breakWindow = thisWindow;
   breakWindow.setAlwaysOnTop(true, 'screen-saver');
   breakWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   breakWindow.setKiosk(true);
   breakWindow.once('ready-to-show', () => {
-    breakWindow?.show();
-    breakWindow?.focus();
+    if (thisWindow.isDestroyed()) return;
+    thisWindow.show();
+    thisWindow.focus();
   });
   breakWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'Escape' || (input.meta && input.key.toLowerCase() === 'w') || (input.alt && input.key === 'F4')) event.preventDefault();
   });
-  breakWindow.on('closed', () => { breakWindow = undefined; });
+  // Only clear the reference if it still points at this window, not a replacement opened since.
+  breakWindow.on('closed', () => { if (breakWindow === thisWindow) breakWindow = null; });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     const breakUrl = new URL('break.html', MAIN_WINDOW_VITE_DEV_SERVER_URL);
@@ -62,7 +72,8 @@ function createBreakWindow({ durationSeconds, type }) {
     breakWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/break.html`), { query: { endsAt: String(endsAt), type } });
   }
 
-  breakTimeout = setTimeout(closeBreakWindow, safeDuration * 1000 + 250);
+  // Backstop in case the renderer never calls end (e.g. its window was closed).
+  breakTimeout = setTimeout(closeBreakWindow, endsAt - now + 250);
 }
 
 const createWindow = () => {
@@ -72,6 +83,8 @@ const createWindow = () => {
     height: 700,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      // Keep the timer on time while the window is hidden or minimized, so breaks start when they should.
+      backgroundThrottling: false,
     },
   });
 
