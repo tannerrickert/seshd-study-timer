@@ -64,7 +64,7 @@ function setBreakEnforcement(isEnforced) {
   timerCard.classList.toggle('break-active', isEnforced);
   timerControls.forEach((button) => { button.disabled = isEnforced; });
   if (isEnforced && isRunning()) {
-    window.seshdBreak?.start({ endsAt, type: activeMode === 'longBreak' ? 'long' : 'short' });
+    window.seshdBreak?.start({ endsAt, type: activeMode === 'longBreak' ? 'long' : 'short', durationSeconds: periodSeconds });
   } else if (!isEnforced && wasEnforced) {
     window.seshdBreak?.end();
   }

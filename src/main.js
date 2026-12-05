@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 
@@ -22,10 +23,11 @@ function closeBreakWindow() {
 }
 
 // endsAt is the renderer's wall-clock end time, so both windows count down to the same moment.
-function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType }) {
+function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType, durationSeconds }) {
   const now = Date.now();
   const endsAt = Math.min(Math.max(Number(requestedEndsAt) || 0, now + 1000), now + 90 * 60 * 1000);
   const type = requestedType === 'long' ? 'long' : 'short';
+  const total = String(Math.min(Math.max(Math.round(Number(durationSeconds)) || 1, 1), 90 * 60));
   // The renderer re-sends start when it restores a protected break; keep the window that is already up.
   if (breakWindow && !breakWindow.isDestroyed() && breakEndsAt === Number(requestedEndsAt)) return;
   closeBreakWindow();
@@ -67,9 +69,10 @@ function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType }) {
     const breakUrl = new URL('break.html', MAIN_WINDOW_VITE_DEV_SERVER_URL);
     breakUrl.searchParams.set('endsAt', String(endsAt));
     breakUrl.searchParams.set('type', type);
+    breakUrl.searchParams.set('total', total);
     breakWindow.loadURL(breakUrl.toString());
   } else {
-    breakWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/break.html`), { query: { endsAt: String(endsAt), type } });
+    breakWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/break.html`), { query: { endsAt: String(endsAt), type, total } });
   }
 
   // Backstop in case the renderer never calls end (e.g. its window was closed).
@@ -103,6 +106,27 @@ ipcMain.handle('break-enforcement:start', (_event, breakDetails) => {
 
 ipcMain.handle('break-enforcement:end', () => {
   closeBreakWindow();
+});
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const MAX_DOODLE_BYTES = 10 * 1024 * 1024;
+
+// Break doodles are kept as PNG files in the app's data folder, one per break, named by its end time.
+// png: null deletes the file (the page was cleared).
+ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
+  if (!breakWindow || event.sender !== breakWindow.webContents) return false;
+  if (!Number.isSafeInteger(id) || id <= 0) return false;
+  const directory = path.join(app.getPath('userData'), 'doodles');
+  const file = path.join(directory, `${id}-${type === 'long' ? 'long' : 'short'}.png`);
+  if (png === null) {
+    fs.rmSync(file, { force: true });
+    return true;
+  }
+  const bytes = Buffer.from(png);
+  if (bytes.length > MAX_DOODLE_BYTES || !bytes.subarray(0, 8).equals(PNG_SIGNATURE)) return false;
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(file, bytes);
+  return true;
 });
 
 // This method will be called when Electron has finished
