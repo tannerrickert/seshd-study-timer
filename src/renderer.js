@@ -1,5 +1,6 @@
 import './index.css';
 import { addWater, showGarden } from './garden.js';
+import { refreshHistory, showHistory } from './history.js';
 
 const timerDisplay = document.querySelector('#timer-heading');
 const timerToggle = document.querySelector('#timer-toggle');
@@ -18,7 +19,11 @@ const todayDate = document.querySelector('#today-date');
 const breakWarning = document.querySelector('#break-warning');
 const headline = document.querySelector('#headline');
 const navTimer = document.querySelector('#nav-timer');
-const views = { focus: document.querySelector('#view-focus'), garden: document.querySelector('#view-garden') };
+const views = {
+  focus: document.querySelector('#view-focus'),
+  garden: document.querySelector('#view-garden'),
+  history: document.querySelector('#view-history'),
+};
 const viewLinks = document.querySelectorAll('[data-view]');
 const timerPrompt = document.querySelector('#timer-prompt');
 const protectionTitle = document.querySelector('#protection-title');
@@ -194,6 +199,7 @@ function recordCompletedFocus(completedAt) {
   localStorage.setItem(historyKey, JSON.stringify(history.slice(-500)));
   updateDashboard();
   addWater(Math.round(periodSeconds / 60));
+  refreshHistory();
 }
 
 function stopInterval() {
@@ -322,6 +328,7 @@ function showView(name) {
     else link.removeAttribute('aria-current');
   });
   if (name === 'garden') showGarden();
+  if (name === 'history') showHistory();
 }
 
 function toggleTimer() { if (isRunning()) pauseTimer(); else startTimer(); }

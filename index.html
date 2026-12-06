@@ -25,7 +25,7 @@
 
         <nav class="nav-list">
           <button class="nav-item active" type="button" data-view="focus" aria-current="page"><span class="nav-icon" aria-hidden="true">◷</span> Focus <small class="nav-timer" id="nav-timer" hidden></small></button>
-          <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon" aria-hidden="true">≡</span> Sessions <small>soon</small></a>
+          <button class="nav-item" type="button" data-view="history"><span class="nav-icon" aria-hidden="true">≡</span> History</button>
           <button class="nav-item" type="button" data-view="garden"><span class="nav-icon" aria-hidden="true">✿</span> Garden</button>
         </nav>
 
@@ -142,6 +142,57 @@
           <section class="collage-panel" id="panel-collage" role="tabpanel" aria-labelledby="tab-collage" hidden>
             <div id="collage"></div>
           </section>
+        </div>
+
+        <div class="view" id="view-history" hidden>
+          <header class="topbar">
+            <p class="eyebrow">Your history</p>
+            <h1>Every session counts.</h1>
+          </header>
+
+          <div class="stat-row">
+            <article class="stat-tile">
+              <p class="stat-label">This week</p>
+              <p class="stat-value" id="stat-week">0 min</p>
+              <p class="stat-delta" id="stat-week-delta"></p>
+            </article>
+            <article class="stat-tile">
+              <p class="stat-label">Streak</p>
+              <p class="stat-value" id="stat-streak">0 days</p>
+              <p class="stat-delta" id="stat-streak-best"></p>
+            </article>
+            <article class="stat-tile">
+              <p class="stat-label">All time</p>
+              <p class="stat-value" id="stat-all-time">0 min</p>
+              <p class="stat-delta" id="stat-all-time-sessions"></p>
+            </article>
+          </div>
+
+          <div class="history-grid">
+            <section class="chart-card" aria-labelledby="week-chart-title">
+              <header class="chart-header">
+                <h2 id="week-chart-title">Focus minutes, last 7 days</h2>
+                <p id="week-chart-total"></p>
+              </header>
+              <div class="week-chart" id="week-chart">
+                <div class="chart-tooltip" id="week-chart-tooltip" role="status" hidden></div>
+              </div>
+              <div class="visually-hidden">
+              <table id="week-chart-table">
+                <caption>Focus by day, last 7 days</caption>
+                <thead><tr><th scope="col">Day</th><th scope="col">Focus minutes</th><th scope="col">Sessions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              </div>
+            </section>
+
+            <section class="history-log" aria-labelledby="history-log-title">
+              <span class="tape" aria-hidden="true"></span>
+              <p class="eyebrow">Recent sessions</p>
+              <h2 id="history-log-title">The last two weeks</h2>
+              <div class="session-list" id="session-list"></div>
+            </section>
+          </div>
         </div>
       </main>
     </div>

@@ -111,8 +111,6 @@ h1, h2, h3, p { margin-top: 0; }
   text-transform: uppercase;
 }
 .nav-item:hover { color: var(--text); background: var(--surface); }
-.nav-item[aria-disabled="true"] { cursor: default; }
-.nav-item[aria-disabled="true"]:hover { color: var(--muted); background: transparent; }
 .nav-item.active { color: var(--text); }
 .nav-item.active::before {
   position: absolute;
