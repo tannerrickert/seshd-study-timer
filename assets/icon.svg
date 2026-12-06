@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#25352a"/>
+      <stop offset="1" stop-color="#121813"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".42" r=".55">
+      <stop offset="0" stop-color="#a4c3a2" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#a4c3a2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leaf-left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fb88a"/>
+      <stop offset="1" stop-color="#6f9d6a"/>
+    </linearGradient>
+    <linearGradient id="leaf-right" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9e0c4"/>
+      <stop offset="1" stop-color="#a4c3a2"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#tile)"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#glow)"/>
+  <rect x="103" y="103" width="818" height="818" rx="182.4" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="6"/>
+  <!-- The seedling from the app's logo, scaled so the art fills about 58% of the tile. -->
+  <g transform="translate(512 520) scale(28.112941176470585) translate(-12 -12.5)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 13.5C12 9.6 9.3 7 4.8 7c0 3.9 2.7 6.5 7.2 6.5Z" fill="url(#leaf-left)"/>
+    <path d="M12 10.5c0-3.7 2.5-6.5 6.9-6.5 0 3.8-2.5 6.5-6.9 6.5Z" fill="url(#leaf-right)"/>
+    <path d="M12 21V10" fill="none" stroke="#efe7d6" stroke-width="1.5"/>
+    <path d="M8.2 21h7.6" fill="none" stroke="#d8cbb8" stroke-width="1.5"/>
+  </g>
+</svg>

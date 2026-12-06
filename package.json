@@ -1,8 +1,8 @@
 {
   "name": "seshd",
-  "productName": "seshd",
+  "productName": "Seshd",
   "version": "1.0.0",
-  "description": "My Electron application description",
+  "description": "A calm Pomodoro study timer with protected breaks, a break-time doodle page, and a garden that grows as you focus.",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
@@ -10,11 +10,22 @@
     "package": "electron-forge package",
     "make": "electron-forge make",
     "publish": "electron-forge publish",
-    "lint": "echo \"No linting configured\""
+    "lint": "echo \"No linting configured\"",
+    "icons": "electron scripts/make-icons.js"
   },
-  "keywords": [],
+  "keywords": [
+    "pomodoro",
+    "study",
+    "timer",
+    "focus",
+    "electron"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tannerrickert/seshd-study-timer.git"
+  },
   "author": {
-    "name": "tannerrickert",
+    "name": "Tanner Rickert",
     "email": "tannerrickert06@gmail.com"
   },
   "license": "MIT",
