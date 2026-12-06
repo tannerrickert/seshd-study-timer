@@ -8,11 +8,14 @@ const sessionLabel = document.querySelector('.session-label');
 const timerCard = document.querySelector('.timer-card');
 const timerControls = timerCard.querySelectorAll('button');
 const progress = document.querySelector('#session-progress');
+const cycleReset = document.querySelector('#reset-cycle');
 const todaySessions = document.querySelector('#today-sessions');
 const todayFocusMinutes = document.querySelector('#today-focus-minutes');
 const nextUp = document.querySelector('#next-up');
 const todayDate = document.querySelector('#today-date');
 const breakWarning = document.querySelector('#break-warning');
+const headline = document.querySelector('#headline');
+const timerPrompt = document.querySelector('#timer-prompt');
 const protectionTitle = document.querySelector('#protection-title');
 const protectionCopy = document.querySelector('#protection-copy');
 const settingsDialog = document.querySelector('#settings-dialog');
@@ -63,6 +66,7 @@ function setBreakEnforcement(isEnforced) {
   isBreakEnforced = isEnforced;
   timerCard.classList.toggle('break-active', isEnforced);
   timerControls.forEach((button) => { button.disabled = isEnforced; });
+  updateProtectionCard();
   if (isEnforced && isRunning()) {
     window.seshdBreak?.start({ endsAt, type: activeMode === 'longBreak' ? 'long' : 'short', durationSeconds: periodSeconds });
   } else if (!isEnforced && wasEnforced) {
@@ -78,6 +82,8 @@ function updateSessionLabel() {
     dot.className = `progress-dot${index < currentSession - 1 ? ' complete' : ''}`;
     return dot;
   }));
+  // Only offer a fresh cycle when there is one to leave: past session 1, or on a break.
+  cycleReset.hidden = currentSession === 1 && activeMode === 'focus';
 }
 
 function updateNextUp() {
@@ -88,9 +94,14 @@ function updateNextUp() {
 }
 
 function updateProtectionCard() {
-  if (settings.breakEnforcement) {
+  if (isBreakEnforced) {
+    protectionTitle.textContent = 'This break is protected';
+    protectionCopy.textContent = 'Focus controls come back when the break timer runs out.';
+  } else if (settings.breakEnforcement) {
     protectionTitle.textContent = 'Break protection is on';
-    protectionCopy.textContent = 'Your next break opens full screen when this focus session ends.';
+    protectionCopy.textContent = activeMode === 'focus'
+      ? 'Your next break opens full screen when this focus session ends.'
+      : 'Breaks that follow a focus session open full screen.';
   } else {
     protectionTitle.textContent = 'Break protection is off';
     protectionCopy.textContent = 'Turn it on in Settings to give your breaks a full-screen countdown.';
@@ -105,15 +116,29 @@ function modeLabel() {
   return activeMode === 'shortBreak' ? 'short break' : activeMode === 'longBreak' ? 'long break' : 'focus';
 }
 
+function updateHeadline() {
+  const inProgress = timeRemaining < periodSeconds;
+  if (activeMode === 'focus') {
+    headline.textContent = isRunning() ? 'Deep in it.' : inProgress ? 'Pick up where you left off.' : 'Ready to focus?';
+    timerPrompt.textContent = 'One task. No rush.';
+  } else {
+    headline.textContent = isRunning() ? 'Time to rest.' : 'Ready for a break?';
+    timerPrompt.textContent = 'Look away. Stretch. Breathe.';
+  }
+}
+
+// Every change of timer state (start, pause, reset, new mode) relabels this button, so the headline follows it here.
 function setToggleLabel(label, icon) {
   timerToggle.innerHTML = `<span aria-hidden="true">${icon}</span> ${label}`;
   timerToggle.setAttribute('aria-label', label);
+  updateHeadline();
 }
 
 function setStartLabel() { setToggleLabel(`Start ${modeLabel()}`, '▶'); }
 
 function updateDisplay() {
   timerDisplay.textContent = `${Math.floor(timeRemaining / 60)}:${String(timeRemaining % 60).padStart(2, '0')}`;
+  timerCard.style.setProperty('--progress', String(1 - timeRemaining / periodSeconds));
 }
 
 function updateModeButtons() {
@@ -213,6 +238,7 @@ function selectMode(mode) {
   updateSessionLabel();
   updateNextUp();
   updateModeButtons();
+  updateProtectionCard();
   saveTimerState();
 }
 
@@ -225,6 +251,12 @@ function resetTimer() {
   updateBreakWarning();
   setStartLabel();
   saveTimerState();
+}
+
+// Back to session 1 of a fresh cycle, e.g. when picking up studying on a new day.
+function resetCycle() {
+  currentSession = 1;
+  selectMode('focus');
 }
 
 function toggleTimer() { if (isRunning()) pauseTimer(); else startTimer(); }
@@ -291,6 +323,7 @@ function restoreTimerState() {
 
 timerToggle.addEventListener('click', toggleTimer);
 timerReset.addEventListener('click', resetTimer);
+cycleReset.addEventListener('click', resetCycle);
 modeButtons.forEach((button) => button.addEventListener('click', () => selectMode(button.dataset.mode)));
 document.querySelector('#open-settings').addEventListener('click', openSettings);
 document.querySelector('#open-timer-options').addEventListener('click', openSettings);

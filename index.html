@@ -7,34 +7,40 @@
     <title>Seshd</title>
   </head>
   <body>
+    <!-- Seedling icon, defined once and reused with <use href="#icon-seedling">. Swap the paths here to change it everywhere on this page. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="icon-seedling" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21V10" />
+        <path d="M12 13.5C12 9.6 9.3 7 4.8 7c0 3.9 2.7 6.5 7.2 6.5Z" fill="currentColor" fill-opacity=".22" />
+        <path d="M12 10.5c0-3.7 2.5-6.5 6.9-6.5 0 3.8-2.5 6.5-6.9 6.5Z" fill="currentColor" fill-opacity=".22" />
+        <path d="M8.5 21h7" />
+      </symbol>
+    </svg>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Primary navigation">
         <a class="brand" href="#" aria-label="Seshd home">
-          <span class="brand-mark" aria-hidden="true">S</span>
-          <span>Seshd</span>
+          <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#icon-seedling" /></svg></span>
+          <span class="brand-name">Seshd</span>
         </a>
 
         <nav class="nav-list">
-          <a class="nav-item active" href="#"><span aria-hidden="true">◷</span> Focus</a>
-          <a class="nav-item" href="#"><span aria-hidden="true">□</span> Sessions</a>
-          <a class="nav-item" href="#"><span aria-hidden="true">✦</span> Garden</a>
+          <a class="nav-item active" href="#" aria-current="page"><span class="nav-icon" aria-hidden="true">◷</span> Focus</a>
+          <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon" aria-hidden="true">≡</span> Sessions <small>soon</small></a>
+          <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✿</span> Garden <small>soon</small></a>
         </nav>
 
-          <button class="nav-item settings-link" type="button" id="open-settings"><span aria-hidden="true">⚙</span> Settings</button>
+        <button class="nav-item settings-link" type="button" id="open-settings"><span class="nav-icon" aria-hidden="true">⚙</span> Settings</button>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <div>
-            <p class="eyebrow" id="today-date"></p>
-            <h1>Ready to focus?</h1>
-          </div>
-          <button class="icon-button" type="button" aria-label="Open notifications">○</button>
+          <p class="eyebrow" id="today-date"></p>
+          <h1 id="headline">Ready to focus?</h1>
         </header>
 
         <div class="dashboard-grid">
           <section class="timer-card" aria-labelledby="timer-heading">
-            <div class="mode-switcher" aria-label="Timer mode">
+            <div class="mode-switcher" role="group" aria-label="Timer mode">
               <button class="mode-button active" type="button" data-mode="focus" aria-pressed="true">Focus</button>
               <button class="mode-button" type="button" data-mode="shortBreak" aria-pressed="false">Short break</button>
               <button class="mode-button" type="button" data-mode="longBreak" aria-pressed="false">Long break</button>
@@ -43,7 +49,13 @@
             <div class="timer-display">
               <p class="session-label">Session 1 of 4</p>
               <h2 id="timer-heading">25:00</h2>
-              <p class="timer-prompt">One task. No rush.</p>
+              <div class="period-progress" aria-hidden="true"><span></span></div>
+              <p class="timer-prompt" id="timer-prompt">One task. No rush.</p>
+            </div>
+
+            <div class="break-warning" id="break-warning" role="status" aria-live="polite" hidden>
+              <span aria-hidden="true">◷</span>
+              <span>Your protected break begins in <strong>1 minute</strong>.</span>
             </div>
 
             <div class="timer-actions">
@@ -53,17 +65,12 @@
             </div>
 
             <div class="break-enforcement" role="status" aria-live="polite">
-              <span class="break-enforcement-icon" aria-hidden="true">☘</span>
+              <span class="break-enforcement-icon" aria-hidden="true"><svg class="icon"><use href="#icon-seedling" /></svg></span>
               <div>
                 <p>Break protection is on</p>
                 <strong>Step away for a moment.</strong>
                 <span>Focus controls return when this break ends.</span>
               </div>
-            </div>
-
-            <div class="break-warning" id="break-warning" role="status" aria-live="polite" hidden>
-              <span aria-hidden="true">◷</span>
-              <span>Your protected break begins in <strong>1 minute</strong>.</span>
             </div>
 
             <div class="session-progress" id="session-progress" aria-label="Session progress">
@@ -72,31 +79,28 @@
               <span class="progress-dot"></span>
               <span class="progress-dot"></span>
             </div>
+            <button class="cycle-reset" type="button" id="reset-cycle" hidden><span aria-hidden="true">↺</span> Start a new cycle</button>
           </section>
 
           <aside class="today-panel" aria-labelledby="today-heading">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">Your rhythm</p>
-                <h2 id="today-heading">Today</h2>
-              </div>
-              <span class="status-badge">On track</span>
-            </div>
+            <span class="tape" aria-hidden="true"></span>
+            <p class="eyebrow">Your rhythm</p>
+            <h2 id="today-heading">Today</h2>
 
             <div class="stat-grid">
               <div class="stat-card"><strong id="today-sessions">0</strong><span>sessions</span></div>
-              <div class="stat-card"><strong id="today-focus-minutes">0</strong><span>focus min</span></div>
+              <div class="stat-card"><strong id="today-focus-minutes">0</strong><span>focus minutes</span></div>
             </div>
 
+            <div class="next-up"><span>Next up</span><strong id="next-up">5 minute break</strong></div>
+
             <div class="break-card">
-              <div class="break-icon" aria-hidden="true">☘</div>
+              <span class="break-icon" aria-hidden="true"><svg class="icon"><use href="#icon-seedling" /></svg></span>
               <div>
                 <h3 id="protection-title">Break protection is off</h3>
                 <p id="protection-copy">Turn it on in Settings to give your breaks a full-screen countdown.</p>
               </div>
             </div>
-
-            <div class="next-up"><span>Next up</span><strong id="next-up">5 minute break</strong></div>
           </aside>
         </div>
 
@@ -122,7 +126,7 @@
         </div>
         <label class="enforcement-setting">
           <input id="break-enforcement-enabled" type="checkbox" />
-          <span><strong>Protect breaks with a full-screen lock</strong><small>When a focus session ends, Seshd opens a full-screen break countdown. You can still switch apps or quit Seshd.</small></span>
+          <span><strong>Protect breaks with a full-screen lock</strong><small>When a focus session ends, Seshd opens a full-screen break countdown with a doodle page. You can still switch apps or quit Seshd.</small></span>
         </label>
         <div class="dialog-actions">
           <button class="secondary-dialog-button" type="button" id="restore-defaults">Restore defaults</button>
