@@ -1,12 +1,20 @@
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, net, protocol, screen } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import started from 'electron-squirrel-startup';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit();
 }
+
+// Saved doodles are served to pages as seshd-doodle://file/<name>.png, never as raw file paths.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'seshd-doodle', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+const DOODLE_FILE = /^(\d+)-(short|long)\.png$/;
+const doodlesDirectory = () => path.join(app.getPath('userData'), 'doodles');
 
 let mainWindow;
 let breakWindow;
@@ -116,7 +124,7 @@ const MAX_DOODLE_BYTES = 10 * 1024 * 1024;
 ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
   if (!breakWindow || event.sender !== breakWindow.webContents) return false;
   if (!Number.isSafeInteger(id) || id <= 0) return false;
-  const directory = path.join(app.getPath('userData'), 'doodles');
+  const directory = doodlesDirectory();
   const file = path.join(directory, `${id}-${type === 'long' ? 'long' : 'short'}.png`);
   if (png === null) {
     fs.rmSync(file, { force: true });
@@ -132,7 +140,26 @@ ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
+// Newest first. The version query changes whenever a file is rewritten, so pages never show a stale copy.
+ipcMain.handle('doodles:list', () => {
+  let names;
+  try { names = fs.readdirSync(doodlesDirectory()); } catch { return []; }
+  return names
+    .map((name) => DOODLE_FILE.exec(name))
+    .filter(Boolean)
+    .map(([name, id, type]) => {
+      const { mtimeMs } = fs.statSync(path.join(doodlesDirectory(), name));
+      return { id: Number(id), type, url: `seshd-doodle://file/${name}?v=${Math.round(mtimeMs)}` };
+    })
+    .sort((a, b) => b.id - a.id);
+});
+
 app.whenReady().then(() => {
+  protocol.handle('seshd-doodle', (request) => {
+    const name = path.basename(decodeURIComponent(new URL(request.url).pathname));
+    if (!DOODLE_FILE.test(name)) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(path.join(doodlesDirectory(), name)).toString());
+  });
   createWindow();
 
   // On OS X it's common to re-create a window in the app when the
