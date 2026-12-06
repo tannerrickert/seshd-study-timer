@@ -1,0 +1,282 @@
+/* ---- Tabs ---- */
+
+.garden-tabs {
+  display: flex;
+  gap: 28px;
+  margin-top: 26px;
+  border-bottom: 1px solid var(--border);
+  animation: rise .7s cubic-bezier(.2, .7, .2, 1) .05s both;
+}
+.garden-tab {
+  position: relative;
+  padding: 0 0 12px;
+  border: 0;
+  color: var(--faint);
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color .16s ease;
+}
+.garden-tab:hover, .garden-tab.active { color: var(--text); }
+.garden-tab.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--green);
+  content: "";
+}
+
+.garden-panel, .collage-panel { margin-top: 24px; animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+.garden-panel[hidden], .collage-panel[hidden] { display: none; }
+
+/* ---- Watering can ---- */
+
+.watering-can { display: flex; align-items: center; gap: 20px; }
+.watering-can .eyebrow { margin-bottom: 4px; }
+.can-art { width: 76px; height: 57px; flex: none; }
+.can-outline { fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.can-water {
+  fill: #6d8fb0;
+  opacity: .75;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: transform .6s cubic-bezier(.2, .7, .2, 1);
+}
+.water-total { margin: 0; color: var(--muted); font-size: 14px; }
+.water-total strong {
+  margin-right: 4px;
+  color: var(--text);
+  font: 400 34px/1 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.water-hint { margin: 6px 0 0; color: var(--faint); font-size: 12px; }
+
+/* ---- Garden bed ---- */
+
+.garden-bed {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 12px;
+  margin-top: 22px;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 0%, rgb(164 195 162 / 7%), transparent 70%),
+    linear-gradient(180deg, #151b16, #171e18 65%, #1a1915);
+}
+
+.plot {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 4px 4px 12px;
+  border-radius: 12px;
+  text-align: center;
+}
+.plot-art .plant { display: block; width: 120px; height: 150px; overflow: visible; }
+.plot h3 { margin: 4px 0 2px; font: italic 400 19px/1.2 var(--serif); }
+.plot-stage {
+  margin: 0;
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.plot-progress {
+  width: 84px;
+  height: 2px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border);
+}
+.plot-progress span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transform-origin: left;
+  transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+}
+.plot.bloomed .plot-progress span { background: #c79a2e; }
+.plot-status { margin: 0; color: var(--warm); font: italic 14px/30px var(--serif); }
+
+.water-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid #35473a;
+  border-radius: 999px;
+  color: var(--green-strong);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease;
+}
+.water-button svg { width: 12px; height: 12px; fill: #8fb3d6; }
+.water-button small { color: var(--faint); font-size: 11px; }
+.water-button:hover:not(:disabled) { border-color: var(--green); background: var(--green-deep); }
+.water-button:disabled { cursor: not-allowed; opacity: .4; }
+
+.plot-empty {
+  width: 100%;
+  border: 1px dashed #333d34;
+  color: var(--faint);
+  background: transparent;
+  cursor: pointer;
+  transition: color .16s ease, border-color .16s ease, background .16s ease;
+}
+.plot-empty:hover { color: var(--text); border-color: #4a5b4b; background: rgb(255 255 255 / 2%); }
+.plot-plant-label { margin-top: 10px; font-size: 13px; }
+.plot-plant-label span { color: var(--green); }
+
+.garden-note { min-height: 20px; margin: 16px 0 0; color: var(--muted); font: italic 15px/1.4 var(--serif); }
+
+/* ---- Plant drawings ---- */
+
+.plant-stem { fill: none; stroke: #7fa77b; stroke-width: 2.4; stroke-linecap: round; }
+.plant-leaf { fill: #8fb88a; }
+.plant-soil { fill: #3b2f23; }
+.plant-soil-empty { fill: none; stroke: #5a4a38; stroke-width: 1.4; stroke-dasharray: 4 4; }
+.plant-sway {
+  transform-box: view-box;
+  transform-origin: 60px 150px;
+  animation: sway 5.5s ease-in-out var(--sway-delay, 0s) infinite alternate;
+}
+.plant-drops circle { fill: #8fb3d6; opacity: 0; }
+.watered .plant-drops circle { animation: drop .8s ease-in both; }
+.watered .plant-drops circle:nth-child(2) { animation-delay: .12s; }
+.watered .plant-drops circle:nth-child(3) { animation-delay: .24s; }
+.grew .plant-sway { animation: grow .7s cubic-bezier(.2, .9, .3, 1.3) both; }
+
+@keyframes sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@keyframes drop {
+  0% { opacity: 0; transform: translateY(-14px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(70px); }
+}
+@keyframes grow { from { transform: scale(.88); } to { transform: scale(1); } }
+
+/* ---- Seed picker ---- */
+
+.seed-dialog { width: min(560px, calc(100vw - 36px)); }
+.seed-dialog .dialog-body { padding: 28px; }
+.seed-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.seed-option {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #171c18;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease;
+}
+.seed-option:hover { border-color: var(--green); background: #1c241e; }
+.seed-option .plant { width: 84px; height: 105px; overflow: visible; }
+.seed-option .plant-drops { display: none; }
+.seed-option strong { font: italic 400 19px/1.2 var(--serif); }
+.seed-option span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* ---- Collage ---- */
+
+.collage-day + .collage-day { margin-top: 34px; }
+.collage-day h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 20px;
+  color: var(--text);
+  font: italic 400 22px/1.2 var(--serif);
+}
+.collage-day h3 span { color: var(--faint); font: 500 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; }
+
+.collage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 24px; }
+
+.doodle {
+  margin: 0;
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform .25s cubic-bezier(.2, .7, .2, 1);
+}
+.doodle:hover { transform: rotate(0deg) translateY(-3px); }
+.doodle button {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, rgb(70 82 66 / 18%) .8px, transparent 1.2px) 6px 6px / 12px 12px,
+    linear-gradient(160deg, #f6f0e3, var(--paper) 55%, #e7ddc8);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 25%), 0 16px 34px -14px rgb(0 0 0 / 65%);
+  cursor: zoom-in;
+}
+.doodle img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.doodle-tape {
+  position: absolute;
+  z-index: 1;
+  top: -9px;
+  left: 50%;
+  width: 62px;
+  height: 18px;
+  background: linear-gradient(180deg, rgb(226 214 178 / 78%), rgb(208 194 152 / 68%));
+  clip-path: polygon(2% 0, 98% 4%, 100% 92%, 0 100%);
+  transform: translateX(-50%) rotate(-2deg);
+}
+.doodle figcaption { margin-top: 10px; color: var(--faint); font-size: 11px; text-align: center; }
+
+.collage-empty {
+  max-width: 420px;
+  margin: 40px auto;
+  padding: 28px;
+  border: 1px dashed #333d34;
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: center;
+}
+.collage-empty p { margin: 0; }
+.collage-empty-title { margin-bottom: 8px !important; color: var(--text); font: italic 400 22px var(--serif); }
+
+/* ---- Doodle viewer ---- */
+
+.doodle-viewer {
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  overflow: visible;
+}
+.doodle-viewer::backdrop { background: rgb(5 7 6 / 80%); backdrop-filter: blur(6px); }
+.doodle-viewer[open] { animation: rise .35s cubic-bezier(.2, .7, .2, 1) both; }
+.doodle-viewer-page {
+  width: min(86vw, calc((86vh - 60px) * 4 / 3));
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle, rgb(70 82 66 / 20%) 1.1px, transparent 1.6px) 15px 15px / 30px 30px,
+    linear-gradient(160deg, #f6f0e3, var(--paper) 55%, #e7ddc8);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 60%);
+}
+.doodle-viewer-page img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.doodle-viewer p { margin: 14px 0 0; color: var(--muted); font: italic 15px var(--serif); text-align: center; }
+.doodle-viewer .dialog-close { position: absolute; top: -40px; right: -6px; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .plant-sway, .doodle { animation: none !important; transition: none !important; }
+}

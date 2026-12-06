@@ -102,6 +102,7 @@ h1, h2, h3, p { margin-top: 0; }
   transition: color .16s ease, background .16s ease;
 }
 .nav-icon { width: 16px; text-align: center; opacity: .8; }
+.nav-list .nav-item { width: 100%; }
 .nav-item small {
   margin-left: auto;
   color: var(--faint);
@@ -125,8 +126,20 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .nav-item.active .nav-icon { color: var(--green); opacity: 1; }
 .settings-link { margin-top: auto; }
+.nav-item .nav-timer {
+  color: var(--green);
+  font-size: 12px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+/* The timer is already on screen when you're on the Focus page. */
+.nav-item.active .nav-timer { display: none; }
 
 /* ---- Main ---- */
+
+.view { display: flex; flex: 1; flex-direction: column; }
+.view[hidden] { display: none; }
 
 .main-content {
   display: flex;

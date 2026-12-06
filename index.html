@@ -18,21 +18,22 @@
     </svg>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Primary navigation">
-        <a class="brand" href="#" aria-label="Seshd home">
+        <a class="brand" href="#" data-view="focus" aria-label="Seshd home">
           <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#icon-seedling" /></svg></span>
           <span class="brand-name">Seshd</span>
         </a>
 
         <nav class="nav-list">
-          <a class="nav-item active" href="#" aria-current="page"><span class="nav-icon" aria-hidden="true">◷</span> Focus</a>
+          <button class="nav-item active" type="button" data-view="focus" aria-current="page"><span class="nav-icon" aria-hidden="true">◷</span> Focus <small class="nav-timer" id="nav-timer" hidden></small></button>
           <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon" aria-hidden="true">≡</span> Sessions <small>soon</small></a>
-          <a class="nav-item" href="#" aria-disabled="true"><span class="nav-icon" aria-hidden="true">✿</span> Garden <small>soon</small></a>
+          <button class="nav-item" type="button" data-view="garden"><span class="nav-icon" aria-hidden="true">✿</span> Garden</button>
         </nav>
 
         <button class="nav-item settings-link" type="button" id="open-settings"><span class="nav-icon" aria-hidden="true">⚙</span> Settings</button>
       </aside>
 
       <main class="main-content">
+        <div class="view" id="view-focus">
         <header class="topbar">
           <p class="eyebrow" id="today-date"></p>
           <h1 id="headline">Ready to focus?</h1>
@@ -105,6 +106,42 @@
         </div>
 
         <footer class="focus-note"><span aria-hidden="true">“</span> Small, protected stretches of focus add up.</footer>
+        </div>
+
+        <div class="view" id="view-garden" hidden>
+          <header class="topbar">
+            <p class="eyebrow">Your garden</p>
+            <h1>Grown from focus.</h1>
+          </header>
+
+          <div class="garden-tabs" role="tablist" aria-label="Garden sections">
+            <button class="garden-tab active" type="button" role="tab" id="tab-garden" aria-selected="true" aria-controls="panel-garden">Garden</button>
+            <button class="garden-tab" type="button" role="tab" id="tab-collage" aria-selected="false" aria-controls="panel-collage" tabindex="-1">Collage</button>
+          </div>
+
+          <section class="garden-panel" id="panel-garden" role="tabpanel" aria-labelledby="tab-garden">
+            <div class="watering-can">
+              <svg class="can-art" viewBox="0 0 64 48" aria-hidden="true">
+                <defs><clipPath id="can-body"><path d="M14 14h28v24a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4Z" /></clipPath></defs>
+                <g clip-path="url(#can-body)"><rect class="can-water" id="water-fill" x="14" y="14" width="28" height="28" /></g>
+                <path class="can-outline" d="M14 14h28v24a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4Z" />
+                <path class="can-outline" d="M42 20l14-9 2 3-14 12" />
+                <path class="can-outline" d="M20 14c0-6 16-6 16 0" />
+              </svg>
+              <div>
+                <p class="eyebrow">Watering can</p>
+                <p class="water-total"><strong id="water-amount">0</strong> min of water</p>
+                <p class="water-hint" id="water-hint"></p>
+              </div>
+            </div>
+            <div class="garden-bed" id="garden-bed"></div>
+            <p class="garden-note" id="garden-note" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="collage-panel" id="panel-collage" role="tabpanel" aria-labelledby="tab-collage" hidden>
+            <div id="collage"></div>
+          </section>
+        </div>
       </main>
     </div>
 
@@ -133,6 +170,26 @@
           <button class="primary-button" type="submit">Save changes</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog class="settings-dialog seed-dialog" id="seed-dialog" aria-labelledby="seed-title">
+      <div class="dialog-body">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">New plot</p>
+            <h2 id="seed-title">Choose a seed</h2>
+          </div>
+          <button class="dialog-close" type="button" id="close-seed-dialog" aria-label="Close">×</button>
+        </div>
+        <p class="dialog-copy">Each one takes 15 waterings to bloom. This is what it will grow into.</p>
+        <div class="seed-options" id="seed-options"></div>
+      </div>
+    </dialog>
+
+    <dialog class="doodle-viewer" id="doodle-viewer" aria-label="Doodle">
+      <button class="dialog-close" type="button" id="close-doodle-viewer" aria-label="Close">×</button>
+      <div class="doodle-viewer-page"><img id="doodle-viewer-image" alt="" /></div>
+      <p id="doodle-viewer-caption"></p>
     </dialog>
 
     <script type="module" src="/src/renderer.js"></script>

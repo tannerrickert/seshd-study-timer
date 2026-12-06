@@ -1,4 +1,5 @@
 import './index.css';
+import { addWater, showGarden } from './garden.js';
 
 const timerDisplay = document.querySelector('#timer-heading');
 const timerToggle = document.querySelector('#timer-toggle');
@@ -15,6 +16,9 @@ const nextUp = document.querySelector('#next-up');
 const todayDate = document.querySelector('#today-date');
 const breakWarning = document.querySelector('#break-warning');
 const headline = document.querySelector('#headline');
+const navTimer = document.querySelector('#nav-timer');
+const views = { focus: document.querySelector('#view-focus'), garden: document.querySelector('#view-garden') };
+const viewLinks = document.querySelectorAll('[data-view]');
 const timerPrompt = document.querySelector('#timer-prompt');
 const protectionTitle = document.querySelector('#protection-title');
 const protectionCopy = document.querySelector('#protection-copy');
@@ -139,6 +143,9 @@ function setStartLabel() { setToggleLabel(`Start ${modeLabel()}`, '▶'); }
 function updateDisplay() {
   timerDisplay.textContent = `${Math.floor(timeRemaining / 60)}:${String(timeRemaining % 60).padStart(2, '0')}`;
   timerCard.style.setProperty('--progress', String(1 - timeRemaining / periodSeconds));
+  // A session in progress stays visible in the sidebar while you're on another page.
+  navTimer.hidden = !isRunning() && timeRemaining === periodSeconds;
+  navTimer.textContent = timerDisplay.textContent;
 }
 
 function updateModeButtons() {
@@ -161,6 +168,7 @@ function recordCompletedFocus(completedAt) {
   history.push({ date: new Date(completedAt).toDateString(), minutes: Math.round(periodSeconds / 60), completedAt });
   localStorage.setItem(historyKey, JSON.stringify(history.slice(-500)));
   updateDashboard();
+  addWater(Math.round(periodSeconds / 60));
 }
 
 function stopInterval() {
@@ -173,6 +181,7 @@ function runToEndsAt() {
   stopInterval();
   timerInterval = setInterval(tick, 250);
   setToggleLabel(`Pause ${modeLabel()}`, 'Ⅱ');
+  updateDisplay();
   saveTimerState();
   tick();
 }
@@ -259,6 +268,17 @@ function resetCycle() {
   selectMode('focus');
 }
 
+function showView(name) {
+  Object.entries(views).forEach(([key, view]) => { view.hidden = key !== name; });
+  viewLinks.forEach((link) => {
+    const isCurrent = link.dataset.view === name;
+    if (link.classList.contains('nav-item')) link.classList.toggle('active', isCurrent);
+    if (isCurrent && link.classList.contains('nav-item')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (name === 'garden') showGarden();
+}
+
 function toggleTimer() { if (isRunning()) pauseTimer(); else startTimer(); }
 
 function populateSettings() {
@@ -322,6 +342,10 @@ function restoreTimerState() {
 }
 
 timerToggle.addEventListener('click', toggleTimer);
+viewLinks.forEach((link) => link.addEventListener('click', (event) => {
+  event.preventDefault();
+  showView(link.dataset.view);
+}));
 timerReset.addEventListener('click', resetTimer);
 cycleReset.addEventListener('click', resetCycle);
 modeButtons.forEach((button) => button.addEventListener('click', () => selectMode(button.dataset.mode)));

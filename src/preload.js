@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('seshdBreak', {
 
 contextBridge.exposeInMainWorld('seshdDoodles', {
   save: (doodle) => ipcRenderer.invoke('doodles:save', doodle),
+  list: () => ipcRenderer.invoke('doodles:list'),
 });
