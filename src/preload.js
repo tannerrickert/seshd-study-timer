@@ -16,4 +16,5 @@ contextBridge.exposeInMainWorld('seshdDoodles', {
   save: (doodle) => ipcRenderer.invoke('doodles:save', doodle),
   list: () => ipcRenderer.invoke('doodles:list'),
   load: (doodle) => ipcRenderer.invoke('doodles:load', doodle),
+  delete: (doodle) => ipcRenderer.invoke('doodles:delete', doodle),
 });

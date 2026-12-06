@@ -25,7 +25,7 @@ Most Pomodoro timers are good at telling you when a break starts and bad at gett
 - **Protected breaks (opt-in).** When focus ends, the break opens full screen above everything else and counts down. There's a warning a minute before. You can still switch apps or quit, so it nudges without trapping you.
 - **Doodle during any break.** The break page is a sheet of dotted paper with a few pens, undo and an idea prompt if you're stuck. On unprotected breaks it opens in a normal window from a button on the timer. Drawings save as you go, and reopening the page picks up where you left off.
 - **Garden.** Each focus minute adds water to a watering can. Spend it on plants that grow through six stages to bloom, and each bloom opens a new plot.
-- **Collage.** Every doodle lands on a wall grouped by day, taped up like a sketchbook.
+- **Collage.** Every doodle lands on a wall grouped by day, taped up like a sketchbook. Open one to see it full size, or move it to the Trash if it didn't make the cut.
 - **History.** This week's focus time against last week, your day streak, all-time totals, a 7-day chart and a log of the last two weeks.
 - **Session alerts.** If you're in another app when a session ends, Seshd marks its Dock or taskbar icon and sends a silent notification.
 - **A fresh start each day.** Coming back on a new day starts again at session 1. Days turn over at 4 AM, so late nights count as the same day.
@@ -118,7 +118,6 @@ scripts/        Icon generator
 ## What's next
 
 - Signed and notarized builds
-- Deleting doodles from the collage
 - Optional sounds when a session ends
 
 ## License
