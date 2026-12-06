@@ -9,6 +9,10 @@ if (started) {
   app.quit();
 }
 
+// The app was first released as "seshd". Keep its data (settings, history, garden, doodles) in that folder
+// now that the name shows as "Seshd", since some systems treat the two as different folders.
+app.setPath('userData', path.join(app.getPath('appData'), 'seshd'));
+
 // Windows only shows notifications for an app with an AppUserModelID; this matches the Squirrel installer's ID.
 if (process.platform === 'win32') app.setAppUserModelId('com.squirrel.seshd.seshd');
 
@@ -18,6 +22,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 const DOODLE_FILE = /^(\d+)-(short|long)\.png$/;
 const doodlesDirectory = () => path.join(app.getPath('userData'), 'doodles');
+// The PNG icon: in the resources folder once packaged, in assets/ during npm start.
+const iconPng = () => (app.isPackaged ? path.join(process.resourcesPath, 'icon.png') : path.join(app.getAppPath(), 'assets', 'icon.png'));
 
 let mainWindow;
 let breakWindow;
@@ -159,6 +165,8 @@ const createWindow = () => {
   // Create the browser window.
   mainWindow = new BrowserWindow({
     width: 1200,
+    // Linux uses this as the window and taskbar icon; macOS and Windows use the packaged app's icon.
+    ...(process.platform === 'linux' && { icon: iconPng() }),
     height: 700,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -178,15 +186,16 @@ const createWindow = () => {
 
 };
 
-ipcMain.handle('break-enforcement:start', (_event, breakDetails) => {
-  createBreakWindow(breakDetails ?? {});
-});
-
-ipcMain.handle('break-enforcement:end', () => {
-  closeBreakWindow();
-});
-
+// Only the main window runs the timer, so only it may open or close break windows.
 const fromMainWindow = (event) => mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents;
+
+ipcMain.handle('break-enforcement:start', (event, breakDetails) => {
+  if (fromMainWindow(event)) createBreakWindow(breakDetails ?? {});
+});
+
+ipcMain.handle('break-enforcement:end', (event) => {
+  if (fromMainWindow(event)) closeBreakWindow();
+});
 
 ipcMain.handle('doodle:open', (event, details) => {
   if (fromMainWindow(event)) openDoodleWindow(details);
@@ -283,7 +292,8 @@ ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 // Newest first. The version query changes whenever a file is rewritten, so pages never show a stale copy.
-ipcMain.handle('doodles:list', () => {
+ipcMain.handle('doodles:list', (event) => {
+  if (!fromMainWindow(event)) return [];
   let names;
   try { names = fs.readdirSync(doodlesDirectory()); } catch { return []; }
   return names
@@ -297,6 +307,8 @@ ipcMain.handle('doodles:list', () => {
 });
 
 app.whenReady().then(() => {
+  // Packaged builds get their icon from the app bundle; show it in the Dock during npm start too.
+  if (!app.isPackaged && process.platform === 'darwin') app.dock.setIcon(iconPng());
   protocol.handle('seshd-doodle', (request) => {
     const name = path.basename(decodeURIComponent(new URL(request.url).pathname));
     if (!DOODLE_FILE.test(name)) return new Response('Not found', { status: 404 });

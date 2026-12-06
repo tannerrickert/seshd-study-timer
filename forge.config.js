@@ -4,12 +4,21 @@ const { FuseV1Options, FuseVersion } = require('@electron/fuses');
 module.exports = {
   packagerConfig: {
     asar: true,
+    // Forge adds the right extension per platform: icon.icns on macOS, icon.ico on Windows.
+    icon: 'assets/icon',
+    appBundleId: 'com.tannerrickert.seshd',
+    appCategoryType: 'public.app-category.productivity',
+    // The program file keeps the package's name ("seshd"); the Linux installers look for it by that name.
+    // The app still shows as "Seshd" everywhere people see it.
+    executableName: 'seshd',
+    // Linux reads the window icon at runtime, so ship it in the app's resources folder.
+    extraResource: ['assets/icon.png'],
   },
   rebuildConfig: {},
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
-      config: {},
+      config: { setupIcon: 'assets/icon.ico' },
     },
     {
       name: '@electron-forge/maker-zip',
@@ -17,11 +26,7 @@ module.exports = {
     },
     {
       name: '@electron-forge/maker-deb',
-      config: {},
-    },
-    {
-      name: '@electron-forge/maker-rpm',
-      config: {},
+      config: { options: { icon: 'assets/icon.png', categories: ['Utility', 'Education'] } },
     },
   ],
   plugins: [
