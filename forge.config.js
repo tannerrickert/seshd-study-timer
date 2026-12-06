@@ -8,6 +8,9 @@ module.exports = {
     icon: 'assets/icon',
     appBundleId: 'com.tannerrickert.seshd',
     appCategoryType: 'public.app-category.productivity',
+    // The program file keeps the package's name ("seshd"); the Linux installers look for it by that name.
+    // The app still shows as "Seshd" everywhere people see it.
+    executableName: 'seshd',
     // Linux reads the window icon at runtime, so ship it in the app's resources folder.
     extraResource: ['assets/icon.png'],
   },
