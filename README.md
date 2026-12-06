@@ -76,7 +76,7 @@ npm start
 | --- | --- |
 | `npm start` | Run Seshd in development, with live reload for the pages |
 | `npm run package` | Build the app for this computer into `out/` |
-| `npm run make` | Build installers: a Squirrel `.exe` on Windows, a `.zip` on macOS, `.deb` and `.rpm` on Linux |
+| `npm run make` | Build installers: a Squirrel `.exe` on Windows, a `.zip` on macOS, a `.deb` on Linux |
 | `npm run icons` | Redraw the app icon in every format from `scripts/make-icons.js` (macOS only) |
 
 ### Download a build

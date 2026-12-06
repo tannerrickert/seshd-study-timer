@@ -28,10 +28,6 @@ module.exports = {
       name: '@electron-forge/maker-deb',
       config: { options: { icon: 'assets/icon.png', categories: ['Utility', 'Education'] } },
     },
-    {
-      name: '@electron-forge/maker-rpm',
-      config: { options: { icon: 'assets/icon.png', categories: ['Utility', 'Education'] } },
-    },
   ],
   plugins: [
     {

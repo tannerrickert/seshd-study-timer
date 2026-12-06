@@ -39,11 +39,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The .rpm maker needs rpmbuild, which the Linux runner doesn't have by default.
-      - name: Install rpm tools
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y rpm
-
       - name: Build installers
         run: npm run make
 
@@ -56,6 +51,5 @@ jobs:
             out/make/**/RELEASES
             out/make/**/*.zip
             out/make/**/*.deb
-            out/make/**/*.rpm
           if-no-files-found: error
           retention-days: 30
