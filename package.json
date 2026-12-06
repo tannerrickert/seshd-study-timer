@@ -1,7 +1,7 @@
 {
   "name": "seshd",
   "productName": "Seshd",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A calm Pomodoro study timer with protected breaks, a break-time doodle page, and a garden that grows as you focus.",
   "main": ".vite/build/main.js",
   "private": true,
