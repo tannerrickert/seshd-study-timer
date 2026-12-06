@@ -47,9 +47,19 @@ const collage = document.querySelector('#collage');
 const viewer = document.querySelector('#doodle-viewer');
 const viewerImage = document.querySelector('#doodle-viewer-image');
 const viewerCaption = document.querySelector('#doodle-viewer-caption');
+const deleteButton = document.querySelector('#delete-doodle');
+const deleteConfirm = document.querySelector('#delete-confirm');
+const deleteConfirmText = document.querySelector('#delete-confirm-text');
+const confirmDeleteButton = document.querySelector('#confirm-delete');
+const cancelDeleteButton = document.querySelector('#cancel-delete');
+const collageStatus = document.querySelector('#collage-status');
+// Windows calls it the Recycle Bin.
+const trashName = /^Win/.test(navigator.platform) ? 'Recycle Bin' : 'Trash';
 
 let activeTab = 'garden';
 let note = '';
+// The doodle open in the viewer: { id, type }.
+let viewedDoodle = null;
 
 function isVisible() { return !gardenView.hidden; }
 
@@ -184,7 +194,7 @@ async function renderCollage() {
           // A small, steady tilt per doodle so the wall looks hand-placed but doesn't shuffle between visits.
           const tilt = (((Math.floor(doodle.id / 1000) % 7) - 3) * 0.6).toFixed(1);
           return `<figure class="doodle" style="--tilt: ${tilt}deg">
-              <button type="button" data-doodle="${doodle.url}" data-caption="${caption} · ${label}" aria-label="Open doodle from ${caption}, ${label}">
+              <button type="button" data-doodle="${doodle.url}" data-id="${doodle.id}" data-type="${doodle.type}" data-caption="${caption} · ${label}" aria-label="Open doodle from ${caption}, ${label}">
                 <span class="doodle-tape" aria-hidden="true"></span>
                 <img src="${doodle.url}" alt="" loading="lazy" />
               </button>
@@ -206,6 +216,7 @@ function selectTab(name) {
     tab.tabIndex = selected ? 0 : -1;
     panels[key].hidden = !selected;
   });
+  collageStatus.textContent = '';
   if (name === 'collage') renderCollage();
   else renderGarden();
 }
@@ -248,11 +259,58 @@ document.querySelector('#close-seed-dialog').addEventListener('click', () => see
 collage.addEventListener('click', (event) => {
   const doodle = event.target.closest('[data-doodle]');
   if (!doodle) return;
+  viewedDoodle = { id: Number(doodle.dataset.id), type: doodle.dataset.type };
   viewerImage.src = doodle.dataset.doodle;
   viewerCaption.textContent = doodle.dataset.caption;
+  showDeleteConfirm(false);
   viewer.showModal();
 });
 document.querySelector('#close-doodle-viewer').addEventListener('click', () => viewer.close());
+
+// ---- Deleting a doodle ----
+
+function showDeleteConfirm(isShown, message = `Move this doodle to the ${trashName}? You can restore it from there.`) {
+  deleteConfirm.hidden = !isShown;
+  deleteButton.hidden = isShown;
+  deleteConfirmText.textContent = message;
+  confirmDeleteButton.textContent = `Move to ${trashName}`;
+  confirmDeleteButton.hidden = false;
+  cancelDeleteButton.textContent = 'Keep it';
+  confirmDeleteButton.disabled = false;
+  if (isShown) cancelDeleteButton.focus();
+}
+
+async function deleteViewedDoodle() {
+  if (!viewedDoodle) return;
+  confirmDeleteButton.disabled = true;
+  const result = await window.seshdDoodles?.delete?.(viewedDoodle);
+  if (result === 'open' || (result !== 'trashed' && result !== 'missing')) {
+    // Nothing was deleted: say why, and leave one button to go back.
+    showDeleteConfirm(true, result === 'open'
+      ? "This doodle's break page is still open. Close it, then try again."
+      : `Seshd couldn't move this doodle to the ${trashName}. It's still in your collage.`);
+    confirmDeleteButton.hidden = true;
+    cancelDeleteButton.textContent = 'OK';
+    return;
+  }
+  // Remember where it was, so focus can land on the doodle that takes its place.
+  const buttons = [...collage.querySelectorAll('[data-doodle]')];
+  const index = buttons.findIndex((button) => Number(button.dataset.id) === viewedDoodle.id && button.dataset.type === viewedDoodle.type);
+  viewedDoodle = null;
+  viewer.close();
+  await renderCollage();
+  collageStatus.textContent = result === 'trashed' ? `Doodle moved to the ${trashName}.` : 'That doodle was already gone.';
+  const remaining = [...collage.querySelectorAll('[data-doodle]')];
+  (remaining[Math.min(Math.max(index, 0), remaining.length - 1)] ?? tabs.collage).focus();
+}
+
+deleteButton.addEventListener('click', () => showDeleteConfirm(true));
+cancelDeleteButton.addEventListener('click', () => {
+  showDeleteConfirm(false);
+  deleteButton.focus();
+});
+confirmDeleteButton.addEventListener('click', deleteViewedDoodle);
+viewer.addEventListener('close', () => showDeleteConfirm(false));
 // Clicking outside the dialog's content closes it.
 [viewer, seedDialog].forEach((dialog) => dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();

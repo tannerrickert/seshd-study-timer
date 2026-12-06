@@ -140,6 +140,7 @@
           </section>
 
           <section class="collage-panel" id="panel-collage" role="tabpanel" aria-labelledby="tab-collage" hidden>
+            <p class="collage-status" id="collage-status" role="status" aria-live="polite"></p>
             <div id="collage"></div>
           </section>
         </div>
@@ -249,7 +250,17 @@
     <dialog class="doodle-viewer" id="doodle-viewer" aria-label="Doodle">
       <button class="dialog-close" type="button" id="close-doodle-viewer" aria-label="Close">×</button>
       <div class="doodle-viewer-page"><img id="doodle-viewer-image" alt="" /></div>
-      <p id="doodle-viewer-caption"></p>
+      <div class="doodle-viewer-footer">
+        <p id="doodle-viewer-caption"></p>
+        <button class="viewer-delete" type="button" id="delete-doodle">Delete</button>
+      </div>
+      <div class="viewer-confirm" id="delete-confirm" role="alertdialog" aria-labelledby="delete-confirm-text" hidden>
+        <p id="delete-confirm-text"></p>
+        <div>
+          <button class="viewer-keep" type="button" id="cancel-delete">Keep it</button>
+          <button class="viewer-confirm-delete" type="button" id="confirm-delete"></button>
+        </div>
+      </div>
     </dialog>
 
     <script type="module" src="/src/renderer.js"></script>

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, Notification, protocol, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, net, Notification, protocol, screen, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +31,8 @@ let breakTimeout;
 // What the open break window is showing ("protected:<endsAt>" or "doodle:<id>"), so repeat requests reuse it.
 let breakWindowKey;
 let breakWindowIsDoodle = false;
+// The doodle the open break window is drawing on, so it can't be deleted out from under it.
+let breakWindowDoodleId;
 
 const MAX_BREAK_SECONDS = 90 * 60;
 const clampSeconds = (value, minimum = 1) => Math.min(Math.max(Math.round(Number(value)) || 0, minimum), MAX_BREAK_SECONDS);
@@ -41,6 +43,7 @@ function closeBreakWindow() {
   clearTimeout(breakTimeout);
   breakWindowKey = undefined;
   breakWindowIsDoodle = false;
+  breakWindowDoodleId = undefined;
   if (!breakWindow || breakWindow.isDestroyed()) return;
   const windowToClose = breakWindow;
   breakWindow = null;
@@ -60,10 +63,11 @@ function loadBreakPage(window, query) {
   }
 }
 
-function trackBreakWindow(thisWindow, key, isDoodle) {
+function trackBreakWindow(thisWindow, key, isDoodle, doodleId) {
   breakWindow = thisWindow;
   breakWindowKey = key;
   breakWindowIsDoodle = isDoodle;
+  breakWindowDoodleId = doodleId;
   thisWindow.once('ready-to-show', () => {
     if (thisWindow.isDestroyed()) return;
     thisWindow.show();
@@ -75,6 +79,7 @@ function trackBreakWindow(thisWindow, key, isDoodle) {
     breakWindow = null;
     breakWindowKey = undefined;
     breakWindowIsDoodle = false;
+    breakWindowDoodleId = undefined;
   });
 }
 
@@ -105,7 +110,8 @@ function createBreakWindow({ endsAt: requestedEndsAt, type, durationSeconds, id 
     backgroundColor: '#101511',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  trackBreakWindow(thisWindow, key, false);
+  const doodleId = doodleIdOf(id) ?? doodleIdOf(requestedEndsAt);
+  trackBreakWindow(thisWindow, key, false, doodleId);
   thisWindow.setAlwaysOnTop(true, 'screen-saver');
   thisWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   thisWindow.setKiosk(true);
@@ -116,7 +122,7 @@ function createBreakWindow({ endsAt: requestedEndsAt, type, durationSeconds, id 
     endsAt,
     type: breakTypeOf(type),
     total: clampSeconds(durationSeconds),
-    id: doodleIdOf(id) ?? doodleIdOf(requestedEndsAt),
+    id: doodleId,
   });
 
   // Backstop in case the renderer never calls end (e.g. its window was closed).
@@ -150,7 +156,7 @@ function openDoodleWindow({ id, type, endsAt, remaining, total } = {}) {
     backgroundColor: '#101511',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  trackBreakWindow(thisWindow, key, true);
+  trackBreakWindow(thisWindow, key, true, doodleId);
   loadBreakPage(thisWindow, {
     windowed: 1,
     id: doodleId,
@@ -292,6 +298,23 @@ ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 // Newest first. The version query changes whenever a file is rewritten, so pages never show a stale copy.
+// Deleting moves the file to the system Trash (Recycle Bin on Windows), so it can still be restored.
+// Answers 'trashed', 'missing', 'open' (its break page is still open) or 'failed'.
+ipcMain.handle('doodles:delete', async (event, { id, type } = {}) => {
+  if (!fromMainWindow(event)) return 'failed';
+  const doodleId = doodleIdOf(id);
+  if (!doodleId) return 'failed';
+  if (breakWindow && !breakWindow.isDestroyed() && breakWindowDoodleId === doodleId) return 'open';
+  const file = path.join(doodlesDirectory(), `${doodleId}-${breakTypeOf(type)}.png`);
+  if (!fs.existsSync(file)) return 'missing';
+  try {
+    await shell.trashItem(file);
+    return 'trashed';
+  } catch {
+    return 'failed';
+  }
+});
+
 ipcMain.handle('doodles:list', (event) => {
   if (!fromMainWindow(event)) return [];
   let names;
