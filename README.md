@@ -21,13 +21,13 @@ Most Pomodoro timers are good at telling you when a break starts and bad at gett
 
 ## Features
 
-- **Focus timer.** 25 minute focus sessions, 5 minute breaks and a 15 minute break every fourth session, all adjustable. The timer follows the wall clock, so it stays right if the window is hidden, the laptop sleeps or the app restarts mid-session.
-- **Protected breaks (opt-in).** When focus ends, the break opens full screen above everything else and counts down. There's a warning a minute before. You can still switch apps or quit, so it nudges without trapping you.
-- **Doodle during any break.** The break page is a sheet of dotted paper with a few pens, undo and an idea prompt if you're stuck. On unprotected breaks it opens in a normal window from a button on the timer. Drawings save as you go, and reopening the page picks up where you left off.
+- **Focus timer:** 25 minute focus sessions, 5 minute breaks and a 15 minute break every fourth session, all adjustable. The timer follows the wall clock, so it stays right if the window is hidden, the laptop sleeps or the app restarts mid-session.
+- **Protected breaks (opt-in):** When focus ends, the break opens full screen above everything else and counts down. There's a warning a minute before. You can still switch apps or quit, so it nudges without trapping you.
+- **Doodle during any break:** The break page is a sheet of dotted paper with a few pens, undo and an idea prompt if you're stuck. On unprotected breaks it opens in a normal window from a button on the timer. Drawings save as you go, and reopening the page picks up where you left off.
 - **Garden.** Each focus minute adds water to a watering can. Spend it on plants that grow through six stages to bloom, and each bloom opens a new plot.
-- **Collage.** Every doodle lands on a wall grouped by day, taped up like a sketchbook. Open one to see it full size, or move it to the Trash if it didn't make the cut.
-- **History.** This week's focus time against last week, your day streak, all-time totals, a 7-day chart and a log of the last two weeks.
-- **Session alerts.** If you're in another app when a session ends, Seshd marks its Dock or taskbar icon and sends a silent notification.
+- **Collage:** Every doodle lands on a wall grouped by day, taped up like a sketchbook. Open one to see it full size, or move it to the Trash if it didn't make the cut.
+- **History:** This week's focus time against last week, your day streak, all-time totals, a 7-day chart and a log of the last two weeks.
+- **Session alerts:** If you're in another app when a session ends, Seshd marks its Dock or taskbar icon and sends a silent notification.
 - **A fresh start each day.** Coming back on a new day starts again at session 1. Days turn over at 4 AM, so late nights count as the same day.
 
 <table>
@@ -55,11 +55,11 @@ Most Pomodoro timers are good at telling you when a break starts and bad at gett
 
 ### How it works
 
-- **The timer.** The main window stores the moment the current period ends rather than counting down a number. Every tick works out the time left from the clock, so a hidden or throttled window can't drift. If Seshd was closed when a period ended, it catches up on restart, timing the next period from when the last one actually ended.
-- **Two windows, one clock.** Breaks run in a separate window that counts down to the same end time. The protected one is a kiosk-mode, always-on-top window that blocks the usual close shortcuts. The doodle window for unprotected breaks is an ordinary window that follows pause and resume over IPC.
-- **Process boundaries.** Pages run with context isolation and only see a small API exposed through a preload script. Every IPC handler in the main process checks which window sent the message. Doodles are written by the main process only after a PNG signature and size check. They're served back through a custom `seshd-doodle://` protocol that accepts only Seshd's own file names, so no page can ask for an arbitrary path.
-- **Storage.** Settings, timer state, history and the garden live in `localStorage`. Doodles are PNG files in the app's data folder.
-- **Accessibility.** The timer, settings, garden and History controls all work from the keyboard. The chart has a screen-reader table, animations respect reduced-motion settings, and the chart colors were checked for contrast.
+- **The timer:** The main window stores the moment the current period ends rather than counting down a number. Every tick works out the time left from the clock, so a hidden or throttled window can't drift. If Seshd was closed when a period ended, it catches up on restart, timing the next period from when the last one actually ended.
+- **Two windows, one clock:** Breaks run in a separate window that counts down to the same end time. The protected one is a kiosk-mode, always-on-top window that blocks the usual close shortcuts. The doodle window for unprotected breaks is an ordinary window that follows pause and resume over IPC.
+- **Process boundaries:** Pages run with context isolation and only see a small API exposed through a preload script. Every IPC handler in the main process checks which window sent the message. Doodles are written by the main process only after a PNG signature and size check. They're served back through a custom `seshd-doodle://` protocol that accepts only Seshd's own file names, so no page can ask for an arbitrary path.
+- **Storage:** Settings, timer state, history and the garden live in `localStorage`. Doodles are PNG files in the app's data folder.
+- **Accessibility:** The timer, settings, garden and History controls all work from the keyboard. The chart has a screen-reader table, animations respect reduced-motion settings, and the chart colors were checked for contrast.
 
 ## Run it locally
 
