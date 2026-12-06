@@ -4,7 +4,10 @@
 | --- | --- |
 | Windows 10 or 11 | `…-windows-setup.exe` |
 | macOS on Apple silicon (M1 or later) | `…-macos-apple-silicon.zip` |
+| macOS on an Intel Mac | `…-macos-intel.zip` |
 | Ubuntu, Debian and similar | `…-linux-amd64.deb` |
+
+Not sure which Mac you have? In the Apple menu, choose **About This Mac**: **Chip: Apple M…** means Apple silicon, **Processor: Intel** means Intel.
 
 These builds aren't code-signed yet, so your system will ask before opening them:
 

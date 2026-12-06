@@ -27,6 +27,11 @@ jobs:
           - name: macOS
             os: macos-latest
             artifact: Seshd-macos
+          # Intel Macs: the same Apple silicon runner, building with Electron's x64 binaries.
+          - name: macOS (Intel)
+            os: macos-latest
+            artifact: Seshd-macos-intel
+            make-args: --arch x64
           - name: Linux
             os: ubuntu-latest
             artifact: Seshd-linux
@@ -42,7 +47,7 @@ jobs:
         run: npm ci
 
       - name: Build installers
-        run: npm run make
+        run: npm run make -- ${{ matrix.make-args }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -86,6 +91,7 @@ jobs:
           mkdir release
           cp "$(find artifacts/Seshd-windows -name '*Setup.exe' | head -n 1)" "release/Seshd-$version-windows-setup.exe"
           cp "$(find artifacts/Seshd-macos -name '*.zip' | head -n 1)" "release/Seshd-$version-macos-apple-silicon.zip"
+          cp "$(find artifacts/Seshd-macos-intel -name '*.zip' | head -n 1)" "release/Seshd-$version-macos-intel.zip"
           cp "$(find artifacts/Seshd-linux -name '*.deb' | head -n 1)" "release/Seshd-$version-linux-amd64.deb"
           ls -l release
 

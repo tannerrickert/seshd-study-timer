@@ -81,7 +81,7 @@ npm start
 
 ### Download
 
-Get the latest version for Windows, macOS (Apple silicon) or Linux from [**Releases**](https://github.com/tannerrickert/seshd-study-timer/releases/latest).
+Get the latest version for Windows, macOS (Apple silicon or Intel) or Linux from [**Releases**](https://github.com/tannerrickert/seshd-study-timer/releases/latest).
 
 The builds aren't code-signed with a developer certificate yet, so your system will ask before opening them. On Windows, choose **More info → Run anyway**. On macOS, open the app once, then click **Open Anyway** in **System Settings → Privacy & Security**. macOS system notifications also need a signed build; until then Seshd uses its Dock badge instead.
 
