@@ -30,13 +30,16 @@ const settingsInputs = {
   longBreak: document.querySelector('#long-break-duration'),
   sessionsPerCycle: document.querySelector('#sessions-per-cycle'),
   breakEnforcement: document.querySelector('#break-enforcement-enabled'),
+  notifications: document.querySelector('#notifications-enabled'),
 };
 
 const settingsKey = 'seshd-settings';
 const historyKey = 'seshd-focus-history';
 const timerStateKey = 'seshd-timer-state';
 const modes = ['focus', 'shortBreak', 'longBreak'];
-const defaults = { focus: 25, shortBreak: 5, longBreak: 15, sessionsPerCycle: 4, breakEnforcement: false };
+const defaults = { focus: 25, shortBreak: 5, longBreak: 15, sessionsPerCycle: 4, breakEnforcement: false, notifications: true };
+// A period counts as "just ended" for this long; ones that finished while the app was closed don't notify.
+const JUST_ENDED_MS = 5000;
 
 function readStoredJson(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -186,6 +189,12 @@ function runToEndsAt() {
   tick();
 }
 
+// badge is the one word shown on the Dock icon until you come back: what's happening now.
+function notifySessionEnd(endedAt, title, body, badge) {
+  if (!settings.notifications || Date.now() - endedAt > JUST_ENDED_MS) return;
+  window.seshdNotify?.sessionEnd({ title, body, badge });
+}
+
 // endedAt is when the period actually ended, which can be in the past if the app was closed.
 // The next period is timed from that moment, so a break that should already be under way resumes part-way through.
 function finishTimer(endedAt) {
@@ -195,14 +204,22 @@ function finishTimer(endedAt) {
     recordCompletedFocus(endedAt);
     const breakMode = currentSession === settings.sessionsPerCycle ? 'longBreak' : 'shortBreak';
     selectMode(breakMode);
+    // With break protection on, the full-screen break is the alert.
+    if (!settings.breakEnforcement) {
+      notifySessionEnd(endedAt, 'Focus session complete', `Nice work. Your ${Math.round(periodSeconds / 60)} minute ${breakMode === 'longBreak' ? 'long' : 'short'} break has started.`, 'Break');
+    }
     endsAt = endedAt + timeRemaining * 1000;
     // When catching up after the app was closed, skip the lock for a break that has already ended.
     if (settings.breakEnforcement && endsAt > Date.now()) setBreakEnforcement(true);
     runToEndsAt();
   } else {
     setBreakEnforcement(false);
-    currentSession = activeMode === 'shortBreak' ? currentSession + 1 : 1;
+    const wasLongBreak = activeMode === 'longBreak';
+    currentSession = wasLongBreak ? 1 : currentSession + 1;
     selectMode('focus');
+    notifySessionEnd(endedAt, "Break's over", wasLongBreak
+      ? `A fresh cycle is ready: session 1 of ${settings.sessionsPerCycle}. Start when you are.`
+      : `Session ${currentSession} of ${settings.sessionsPerCycle} is ready when you are.`, 'Focus');
   }
 }
 
@@ -287,6 +304,7 @@ function populateSettings() {
   settingsInputs.longBreak.value = settings.longBreak;
   settingsInputs.sessionsPerCycle.value = settings.sessionsPerCycle;
   settingsInputs.breakEnforcement.checked = settings.breakEnforcement;
+  settingsInputs.notifications.checked = settings.notifications;
 }
 
 function openSettings() { populateSettings(); settingsDialog.showModal(); }
@@ -301,6 +319,7 @@ function saveSettings(event) {
     longBreak: Number(settingsInputs.longBreak.value),
     sessionsPerCycle: Number(settingsInputs.sessionsPerCycle.value),
     breakEnforcement: settingsInputs.breakEnforcement.checked,
+    notifications: settingsInputs.notifications.checked,
   };
   localStorage.setItem(settingsKey, JSON.stringify(settings));
   if (currentSession > settings.sessionsPerCycle) currentSession = 1;
@@ -358,6 +377,7 @@ document.querySelector('#restore-defaults').addEventListener('click', () => {
   settingsInputs.longBreak.value = defaults.longBreak;
   settingsInputs.sessionsPerCycle.value = defaults.sessionsPerCycle;
   settingsInputs.breakEnforcement.checked = defaults.breakEnforcement;
+  settingsInputs.notifications.checked = defaults.notifications;
 });
 settingsForm.addEventListener('submit', saveSettings);
 

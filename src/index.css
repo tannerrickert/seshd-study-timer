@@ -468,6 +468,7 @@ h1 {
   background: #1a221c;
   cursor: pointer;
 }
+.enforcement-setting + .enforcement-setting { margin-top: 10px; }
 .enforcement-setting input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--green); }
 .enforcement-setting span { display: grid; gap: 4px; }
 .enforcement-setting strong { font-size: 13px; font-weight: 600; }

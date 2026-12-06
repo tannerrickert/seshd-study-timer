@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, protocol, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, net, Notification, protocol, screen } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,6 +8,9 @@ import started from 'electron-squirrel-startup';
 if (started) {
   app.quit();
 }
+
+// Windows only shows notifications for an app with an AppUserModelID; this matches the Squirrel installer's ID.
+if (process.platform === 'win32') app.setAppUserModelId('com.squirrel.seshd.seshd');
 
 // Saved doodles are served to pages as seshd-doodle://file/<name>.png, never as raw file paths.
 protocol.registerSchemesAsPrivileged([
@@ -99,6 +102,8 @@ const createWindow = () => {
     },
   });
 
+  mainWindow.on('focus', clearAttention);
+
   // and load the index.html of the app.
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
@@ -114,6 +119,50 @@ ipcMain.handle('break-enforcement:start', (_event, breakDetails) => {
 
 ipcMain.handle('break-enforcement:end', () => {
   closeBreakWindow();
+});
+
+// Notifications are kept referenced until dismissed; otherwise they can be garbage-collected and lose their click handler.
+const activeNotifications = new Set();
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// Dock badge (macOS) or flashing taskbar button (Windows/Linux) until you come back to Seshd.
+// Unlike system notifications, these work even when the app isn't code-signed.
+function requestAttention(badge) {
+  if (process.platform === 'darwin') {
+    app.dock?.bounce('informational');
+    app.dock?.setBadge(String(badge ?? '').slice(0, 8) || '•');
+  } else {
+    mainWindow.flashFrame(true);
+  }
+}
+
+function clearAttention() {
+  if (process.platform === 'darwin') app.dock?.setBadge('');
+  else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.flashFrame(false);
+}
+
+// When a session ends and Seshd isn't the window you're looking at: get your attention, and show a silent
+// notification. macOS refuses notifications from unsigned builds (including development), so the Dock cue
+// is what you'll see there until the app is signed.
+ipcMain.handle('session:notify', (event, { title, body, badge } = {}) => {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return false;
+  if (mainWindow.isFocused()) return false;
+  requestAttention(badge);
+  if (!Notification.isSupported()) return true;
+  const notification = new Notification({ title: String(title ?? '').slice(0, 100), body: String(body ?? '').slice(0, 240), silent: true });
+  activeNotifications.add(notification);
+  const release = () => activeNotifications.delete(notification);
+  notification.on('click', () => { showMainWindow(); release(); });
+  notification.on('close', release);
+  notification.on('failed', release);
+  notification.show();
+  return true;
 });
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
