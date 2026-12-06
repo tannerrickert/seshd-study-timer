@@ -10,6 +10,7 @@ const timerCard = document.querySelector('.timer-card');
 const timerControls = timerCard.querySelectorAll('button');
 const progress = document.querySelector('#session-progress');
 const cycleReset = document.querySelector('#reset-cycle');
+const doodleButton = document.querySelector('#open-doodle');
 const todaySessions = document.querySelector('#today-sessions');
 const todayFocusMinutes = document.querySelector('#today-focus-minutes');
 const nextUp = document.querySelector('#next-up');
@@ -55,13 +56,15 @@ let timeRemaining = periodSeconds;
 let endsAt = null;
 let timerInterval = null;
 let isBreakEnforced = false;
+// Names the current break's doodle file, so reopening the doodle page (or restarting Seshd) continues the same drawing.
+let doodleId = null;
 
 function getDuration(mode) { return settings[mode] * 60; }
 function isRunning() { return endsAt !== null; }
 function secondsUntil(time) { return Math.max(0, Math.ceil((time - Date.now()) / 1000)); }
 
 function saveTimerState() {
-  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, periodSeconds, timeRemaining, endsAt, isBreakEnforced }));
+  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, periodSeconds, timeRemaining, endsAt, isBreakEnforced, doodleId }));
 }
 
 function updateDate() {
@@ -74,11 +77,30 @@ function setBreakEnforcement(isEnforced) {
   timerCard.classList.toggle('break-active', isEnforced);
   timerControls.forEach((button) => { button.disabled = isEnforced; });
   updateProtectionCard();
+  updateDoodleButton();
   if (isEnforced && isRunning()) {
-    window.seshdBreak?.start({ endsAt, type: activeMode === 'longBreak' ? 'long' : 'short', durationSeconds: periodSeconds });
+    window.seshdBreak?.start({ endsAt, type: breakType(), durationSeconds: periodSeconds, id: doodleId });
   } else if (!isEnforced && wasEnforced) {
     window.seshdBreak?.end();
   }
+}
+
+function breakType() { return activeMode === 'longBreak' ? 'long' : 'short'; }
+
+// Unprotected breaks get a button to open the doodle page in an ordinary window.
+function updateDoodleButton() {
+  doodleButton.hidden = activeMode === 'focus' || isBreakEnforced;
+}
+
+function openDoodleWindow() {
+  if (activeMode === 'focus' || isBreakEnforced) return;
+  window.seshdBreak?.openDoodle({ id: doodleId, type: breakType(), endsAt, remaining: timeRemaining, total: periodSeconds });
+}
+
+// Keeps an open doodle window's countdown in step when the break is paused, resumed or reset.
+function syncDoodleWindow() {
+  if (activeMode === 'focus' || isBreakEnforced) return;
+  window.seshdBreak?.update({ endsAt, remaining: timeRemaining, total: periodSeconds });
 }
 
 function updateSessionLabel() {
@@ -186,6 +208,7 @@ function runToEndsAt() {
   setToggleLabel(`Pause ${modeLabel()}`, 'Ⅱ');
   updateDisplay();
   saveTimerState();
+  syncDoodleWindow();
   tick();
 }
 
@@ -249,12 +272,16 @@ function pauseTimer() {
   updateBreakWarning();
   setToggleLabel(`Resume ${modeLabel()}`, '▶');
   saveTimerState();
+  syncDoodleWindow();
 }
 
 function selectMode(mode) {
   stopInterval();
   endsAt = null;
+  // Leaving a break closes its doodle window; the drawing is already saved.
+  if (activeMode !== 'focus') window.seshdBreak?.end();
   activeMode = mode;
+  doodleId = mode === 'focus' ? null : Date.now();
   periodSeconds = getDuration(mode);
   timeRemaining = periodSeconds;
   setBreakEnforcement(false);
@@ -277,6 +304,7 @@ function resetTimer() {
   updateBreakWarning();
   setStartLabel();
   saveTimerState();
+  syncDoodleWindow();
 }
 
 // Back to session 1 of a fresh cycle, e.g. when picking up studying on a new day.
@@ -346,6 +374,8 @@ function restoreTimerState() {
   periodSeconds = Number(stored.periodSeconds) > 0 ? Number(stored.periodSeconds) : getDuration(activeMode);
   const storedRemaining = Number(stored.timeRemaining);
   timeRemaining = Number.isFinite(storedRemaining) ? Math.min(Math.max(Math.round(storedRemaining), 0), periodSeconds) : periodSeconds;
+  // Older saves have no doodleId; protected breaks used to be named by their end time.
+  if (activeMode !== 'focus') doodleId = Number.isFinite(stored.doodleId) ? stored.doodleId : (Number.isFinite(stored.endsAt) ? stored.endsAt : Date.now());
   setStartLabel();
   if (!Number.isFinite(stored.endsAt)) {
     // Was paused (or saved by an older version without endsAt): restore paused, never locked.
@@ -367,6 +397,7 @@ viewLinks.forEach((link) => link.addEventListener('click', (event) => {
 }));
 timerReset.addEventListener('click', resetTimer);
 cycleReset.addEventListener('click', resetCycle);
+doodleButton.addEventListener('click', openDoodleWindow);
 modeButtons.forEach((button) => button.addEventListener('click', () => selectMode(button.dataset.mode)));
 document.querySelector('#open-settings').addEventListener('click', openSettings);
 document.querySelector('#open-timer-options').addEventListener('click', openSettings);
@@ -390,5 +421,6 @@ updateDashboard();
 updateProtectionCard();
 updateBreakWarning();
 updateModeButtons();
+updateDoodleButton();
 // Keep the date and today's totals correct if the app stays open past midnight.
 setInterval(() => { updateDate(); updateDashboard(); }, 60 * 1000);

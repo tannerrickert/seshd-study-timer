@@ -1,16 +1,27 @@
 import './break.css';
 
 const parameters = new URLSearchParams(window.location.search);
-const endsAt = Number(parameters.get('endsAt'));
+// Windowed: opened from the timer during an unprotected break, in an ordinary window you can close.
+const isWindowed = parameters.get('windowed') === '1';
 const type = parameters.get('type') === 'long' ? 'long' : 'short';
-const totalSeconds = Math.max(1, Number(parameters.get('total')) || Math.ceil((endsAt - Date.now()) / 1000));
+// Names this break's doodle file (older protected breaks were named by their end time).
+const doodleId = Number(parameters.get('id')) || Number(parameters.get('endsAt'));
+// endsAt is null while a windowed break is paused; the countdown then holds at remainingWhilePaused.
+let endsAt = Number(parameters.get('endsAt')) || null;
+let remainingWhilePaused = Number(parameters.get('remaining')) || 0;
+let totalSeconds = Math.max(1, Number(parameters.get('total')) || Math.ceil(((endsAt ?? Date.now()) - Date.now()) / 1000));
 
 // ---- Countdown ----
 
 const countdown = document.querySelector('#break-countdown');
 const progressFill = document.querySelector('#break-progress-fill');
 
-document.querySelector('#break-kind').textContent = type === 'long' ? 'Long break' : 'Short break';
+const breakKind = document.querySelector('#break-kind');
+const breakName = type === 'long' ? 'Long break' : 'Short break';
+if (isWindowed) {
+  document.title = 'Doodle · Seshd';
+  document.querySelector('.break-footer').textContent = 'Close this window whenever you like. Your doodle saves as you draw, and this page closes when the break ends.';
+}
 document.querySelector('#break-title').textContent = type === 'long' ? "You've earned a longer pause." : 'Step away for a moment.';
 
 const prompts = [
@@ -27,18 +38,26 @@ const prompts = [
   'Your brain, as a garden.',
   'A map of somewhere you want to go.',
 ];
-// Keyed on endsAt so a reopened break window shows the same prompt.
-document.querySelector('#doodle-prompt').textContent = prompts[Math.abs(Math.floor(endsAt / 1000)) % prompts.length];
+// Keyed on the doodle so a reopened page shows the same prompt.
+document.querySelector('#doodle-prompt').textContent = prompts[Math.abs(Math.floor(doodleId / 1000)) % prompts.length];
 
 function updateCountdown() {
-  const secondsLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  const msLeft = endsAt ? endsAt - Date.now() : remainingWhilePaused * 1000;
+  const secondsLeft = Math.max(0, Math.ceil(msLeft / 1000));
   countdown.textContent = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
-  const elapsed = Math.min(1, Math.max(0, 1 - (endsAt - Date.now()) / (totalSeconds * 1000)));
-  progressFill.style.transform = `scaleX(${elapsed})`;
+  progressFill.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - msLeft / (totalSeconds * 1000)))})`;
+  breakKind.textContent = endsAt ? breakName : `${breakName} · paused`;
 }
 
 updateCountdown();
 window.setInterval(updateCountdown, 250);
+// The timer sends the new countdown when the break is paused, resumed or reset.
+window.seshdBreak?.onUpdate?.((details) => {
+  endsAt = details.endsAt || null;
+  remainingWhilePaused = Number(details.remaining) || 0;
+  totalSeconds = Math.max(1, Number(details.total) || totalSeconds);
+  updateCountdown();
+});
 
 // ---- Doodle canvas ----
 // Drawn at a fixed resolution so every saved doodle has the same size, whatever the display.
@@ -96,8 +115,15 @@ function drawStroke(target, stroke) {
   target.stroke();
 }
 
+// A doodle saved earlier in this same break (before the page was closed or Seshd restarted), drawn under new strokes.
+let baseImage = null;
+// Clearing the page hides the earlier doodle too, until the clear is undone.
+function baseVisible() { return Boolean(baseImage) && !history.some((entry) => entry.clear); }
+function hasDrawing() { return visibleStrokes().length > 0 || baseVisible(); }
+
 function rebuildCommitted() {
   committedContext.clearRect(0, 0, WIDTH, HEIGHT);
+  if (baseVisible()) committedContext.drawImage(baseImage, 0, 0, WIDTH, HEIGHT);
   visibleStrokes().forEach((stroke) => drawStroke(committedContext, stroke));
 }
 
@@ -108,27 +134,33 @@ function render() {
 }
 
 function updateControls() {
-  const isEmpty = visibleStrokes().length === 0 && !currentStroke;
-  hint.classList.toggle('hidden', !isEmpty);
+  hint.classList.toggle('hidden', hasDrawing() || Boolean(currentStroke));
   undoButton.disabled = history.length === 0;
-  clearButton.disabled = visibleStrokes().length === 0;
+  clearButton.disabled = !hasDrawing();
 }
 
 // ---- Saving ----
 // Saved after every change, because the break window is closed without warning when the break ends.
 
 let saveVersion = 0;
+// Saving waits until any earlier doodle has loaded, so a quick first stroke can't overwrite it.
+let earlierDoodleChecked = false;
+let saveWaiting = false;
 
 function saveDoodle() {
+  if (!earlierDoodleChecked) {
+    saveWaiting = true;
+    return;
+  }
   const version = ++saveVersion;
-  if (visibleStrokes().length === 0) {
-    window.seshdDoodles?.save({ id: endsAt, type, png: null });
+  if (!hasDrawing()) {
+    window.seshdDoodles?.save({ id: doodleId, type, png: null });
     return;
   }
   committed.toBlob(async (blob) => {
     if (!blob || version !== saveVersion) return;
     const png = new Uint8Array(await blob.arrayBuffer());
-    if (version === saveVersion) window.seshdDoodles?.save({ id: endsAt, type, png });
+    if (version === saveVersion) window.seshdDoodles?.save({ id: doodleId, type, png });
   }, 'image/png');
 }
 
@@ -184,7 +216,7 @@ function undo() {
 }
 
 function clearPage() {
-  if (visibleStrokes().length === 0) return;
+  if (!hasDrawing()) return;
   history.push({ clear: true });
   rebuildCommitted();
   render();
@@ -234,3 +266,22 @@ document.querySelector('#paper').addEventListener('animationend', updateCursor);
 
 updateCursor();
 updateControls();
+
+// Bring back anything already drawn during this break.
+async function loadEarlierDoodle() {
+  try {
+    const bytes = await window.seshdDoodles?.load?.({ id: doodleId, type });
+    if (bytes) {
+      baseImage = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      rebuildCommitted();
+      render();
+      updateControls();
+    }
+  } catch {
+    // No earlier doodle, or it couldn't be read: start from a blank page.
+  }
+  earlierDoodleChecked = true;
+  if (saveWaiting) saveDoodle();
+}
+
+loadEarlierDoodle();
