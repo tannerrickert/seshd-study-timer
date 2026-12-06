@@ -215,11 +215,15 @@
         </div>
         <label class="enforcement-setting">
           <input id="break-enforcement-enabled" type="checkbox" />
-          <span><strong>Protect breaks with a full-screen lock</strong><small>When a focus session ends, Seshd opens a full-screen break countdown with a doodle page. You can still switch apps or quit Seshd.</small></span>
+          <span><strong>Protect breaks with a full-screen lock</strong><small>When focus ends, your break opens full screen with a countdown and a doodle page. You can still switch apps or quit.</small></span>
         </label>
         <label class="enforcement-setting">
           <input id="notifications-enabled" type="checkbox" />
           <span><strong>Let me know when a session ends</strong><small>If you're in another app when focus or a break finishes, Seshd marks its Dock or taskbar icon and sends a silent notification.</small></span>
+        </label>
+        <label class="enforcement-setting">
+          <input id="new-day-cycle-enabled" type="checkbox" />
+          <span><strong>Start a fresh cycle each day</strong><small>On a new day, Seshd starts again at session 1. A running timer is never cut short, and days turn over at 4 AM so late nights count as the same day.</small></span>
         </label>
         <div class="dialog-actions">
           <button class="secondary-dialog-button" type="button" id="restore-defaults">Restore defaults</button>

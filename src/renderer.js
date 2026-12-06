@@ -37,15 +37,18 @@ const settingsInputs = {
   sessionsPerCycle: document.querySelector('#sessions-per-cycle'),
   breakEnforcement: document.querySelector('#break-enforcement-enabled'),
   notifications: document.querySelector('#notifications-enabled'),
+  newDayCycle: document.querySelector('#new-day-cycle-enabled'),
 };
 
 const settingsKey = 'seshd-settings';
 const historyKey = 'seshd-focus-history';
 const timerStateKey = 'seshd-timer-state';
 const modes = ['focus', 'shortBreak', 'longBreak'];
-const defaults = { focus: 25, shortBreak: 5, longBreak: 15, sessionsPerCycle: 4, breakEnforcement: false, notifications: true };
+const defaults = { focus: 25, shortBreak: 5, longBreak: 15, sessionsPerCycle: 4, breakEnforcement: false, notifications: true, newDayCycle: true };
 // A period counts as "just ended" for this long; ones that finished while the app was closed don't notify.
 const JUST_ENDED_MS = 5000;
+// A study day runs from 4 AM to 4 AM, so a session that goes past midnight still belongs to the evening it started in.
+const DAY_STARTS_AT_HOUR = 4;
 
 function readStoredJson(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -63,13 +66,28 @@ let timerInterval = null;
 let isBreakEnforced = false;
 // Names the current break's doodle file, so reopening the doodle page (or restarting Seshd) continues the same drawing.
 let doodleId = null;
+// When the timer last did anything (started, paused, finished, changed mode). A new study day since then starts a fresh cycle.
+let lastActiveAt = null;
+// Set when a new day reset the cycle, so the timer can say so until you start.
+let isFreshDay = false;
 
 function getDuration(mode) { return settings[mode] * 60; }
 function isRunning() { return endsAt !== null; }
 function secondsUntil(time) { return Math.max(0, Math.ceil((time - Date.now()) / 1000)); }
 
+function studyDayOf(time) {
+  const date = new Date(time);
+  date.setHours(date.getHours() - DAY_STARTS_AT_HOUR);
+  return date.toDateString();
+}
+
+function markActive(time = Date.now()) {
+  lastActiveAt = time;
+  isFreshDay = false;
+}
+
 function saveTimerState() {
-  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, periodSeconds, timeRemaining, endsAt, isBreakEnforced, doodleId }));
+  localStorage.setItem(timerStateKey, JSON.stringify({ activeMode, currentSession, periodSeconds, timeRemaining, endsAt, isBreakEnforced, doodleId, lastActiveAt }));
 }
 
 function updateDate() {
@@ -152,7 +170,10 @@ function modeLabel() {
 
 function updateHeadline() {
   const inProgress = timeRemaining < periodSeconds;
-  if (activeMode === 'focus') {
+  if (isFreshDay && activeMode === 'focus' && !isRunning() && !inProgress) {
+    headline.textContent = 'A new day, a fresh cycle.';
+    timerPrompt.textContent = 'Yesterday is done. Start with one task.';
+  } else if (activeMode === 'focus') {
     headline.textContent = isRunning() ? 'Deep in it.' : inProgress ? 'Pick up where you left off.' : 'Ready to focus?';
     timerPrompt.textContent = 'One task. No rush.';
   } else {
@@ -229,6 +250,8 @@ function notifySessionEnd(endedAt, title, body, badge) {
 function finishTimer(endedAt) {
   stopInterval();
   endsAt = null;
+  // Timed from when it ended, not now, so a break that ended late last night still counts as last night.
+  markActive(endedAt);
   if (activeMode === 'focus') {
     recordCompletedFocus(endedAt);
     const breakMode = currentSession === settings.sessionsPerCycle ? 'longBreak' : 'shortBreak';
@@ -265,12 +288,14 @@ function tick() {
 
 function startTimer() {
   if (isRunning()) return;
+  markActive();
   endsAt = Date.now() + timeRemaining * 1000;
   runToEndsAt();
 }
 
 function pauseTimer() {
   if (!isRunning()) return;
+  markActive();
   timeRemaining = secondsUntil(endsAt);
   endsAt = null;
   stopInterval();
@@ -302,6 +327,7 @@ function selectMode(mode) {
 }
 
 function resetTimer() {
+  markActive();
   stopInterval();
   endsAt = null;
   periodSeconds = getDuration(activeMode);
@@ -315,8 +341,32 @@ function resetTimer() {
 
 // Back to session 1 of a fresh cycle, e.g. when picking up studying on a new day.
 function resetCycle() {
+  markActive();
   currentSession = 1;
   selectMode('focus');
+}
+
+// Picking up on a new study day starts again at session 1. A running timer is never interrupted;
+// the check runs again once it stops.
+function startNewDayIfNeeded() {
+  if (!settings.newDayCycle || isRunning()) return;
+  if (lastActiveAt === null) {
+    // Saved before Seshd tracked this: start tracking from now.
+    lastActiveAt = Date.now();
+    saveTimerState();
+    return;
+  }
+  if (studyDayOf(lastActiveAt) === studyDayOf(Date.now())) return;
+  const alreadyFresh = currentSession === 1 && activeMode === 'focus' && timeRemaining === periodSeconds;
+  lastActiveAt = Date.now();
+  if (alreadyFresh) {
+    saveTimerState();
+    return;
+  }
+  currentSession = 1;
+  selectMode('focus');
+  isFreshDay = true;
+  updateHeadline();
 }
 
 function showView(name) {
@@ -340,6 +390,7 @@ function populateSettings() {
   settingsInputs.sessionsPerCycle.value = settings.sessionsPerCycle;
   settingsInputs.breakEnforcement.checked = settings.breakEnforcement;
   settingsInputs.notifications.checked = settings.notifications;
+  settingsInputs.newDayCycle.checked = settings.newDayCycle;
 }
 
 function openSettings() { populateSettings(); settingsDialog.showModal(); }
@@ -355,6 +406,7 @@ function saveSettings(event) {
     sessionsPerCycle: Number(settingsInputs.sessionsPerCycle.value),
     breakEnforcement: settingsInputs.breakEnforcement.checked,
     notifications: settingsInputs.notifications.checked,
+    newDayCycle: settingsInputs.newDayCycle.checked,
   };
   localStorage.setItem(settingsKey, JSON.stringify(settings));
   if (currentSession > settings.sessionsPerCycle) currentSession = 1;
@@ -377,6 +429,7 @@ function restoreTimerState() {
   const stored = readStoredJson(timerStateKey, null);
   if (!stored || !modes.includes(stored.activeMode)) return;
   activeMode = stored.activeMode;
+  lastActiveAt = Number.isFinite(stored.lastActiveAt) ? stored.lastActiveAt : null;
   currentSession = Math.min(Math.max(Number(stored.currentSession) || 1, 1), settings.sessionsPerCycle);
   periodSeconds = Number(stored.periodSeconds) > 0 ? Number(stored.periodSeconds) : getDuration(activeMode);
   const storedRemaining = Number(stored.timeRemaining);
@@ -405,7 +458,10 @@ viewLinks.forEach((link) => link.addEventListener('click', (event) => {
 timerReset.addEventListener('click', resetTimer);
 cycleReset.addEventListener('click', resetCycle);
 doodleButton.addEventListener('click', openDoodleWindow);
-modeButtons.forEach((button) => button.addEventListener('click', () => selectMode(button.dataset.mode)));
+modeButtons.forEach((button) => button.addEventListener('click', () => {
+  markActive();
+  selectMode(button.dataset.mode);
+}));
 document.querySelector('#open-settings').addEventListener('click', openSettings);
 document.querySelector('#open-timer-options').addEventListener('click', openSettings);
 document.querySelector('#close-settings').addEventListener('click', () => settingsDialog.close());
@@ -416,10 +472,12 @@ document.querySelector('#restore-defaults').addEventListener('click', () => {
   settingsInputs.sessionsPerCycle.value = defaults.sessionsPerCycle;
   settingsInputs.breakEnforcement.checked = defaults.breakEnforcement;
   settingsInputs.notifications.checked = defaults.notifications;
+  settingsInputs.newDayCycle.checked = defaults.newDayCycle;
 });
 settingsForm.addEventListener('submit', saveSettings);
 
 restoreTimerState();
+startNewDayIfNeeded();
 updateDate();
 updateDisplay();
 updateSessionLabel();
@@ -429,5 +487,6 @@ updateProtectionCard();
 updateBreakWarning();
 updateModeButtons();
 updateDoodleButton();
-// Keep the date and today's totals correct if the app stays open past midnight.
-setInterval(() => { updateDate(); updateDashboard(); }, 60 * 1000);
+// Keep the date, today's totals and the cycle correct if the app stays open overnight.
+setInterval(() => { updateDate(); updateDashboard(); startNewDayIfNeeded(); }, 60 * 1000);
+window.addEventListener('focus', startNewDayIfNeeded);
