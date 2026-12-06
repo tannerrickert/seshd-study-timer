@@ -164,7 +164,7 @@ async function renderCollage() {
   if (doodles.length === 0) {
     collage.innerHTML = `<div class="collage-empty">
         <p class="collage-empty-title">No doodles yet.</p>
-        <p>Turn on break protection in Settings, then draw on the page during a break. Every doodle lands here.</p>
+        <p>During any break, open the doodle page from the timer (or turn on break protection to have it open full screen). Every doodle lands here.</p>
       </div>`;
     return;
   }

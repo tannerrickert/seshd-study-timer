@@ -300,6 +300,26 @@ h1 {
 .timer-card.break-active .break-enforcement { display: flex; }
 
 .session-progress { display: flex; gap: 10px; margin-top: 30px; }
+.doodle-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-top: 22px;
+  padding: 0 16px;
+  border: 1px solid #35473a;
+  border-radius: 999px;
+  color: var(--green-strong);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease;
+}
+.doodle-button:hover:not(:disabled) { border-color: var(--green); background: var(--green-deep); }
+.doodle-button span { font-size: 15px; }
+.doodle-button[hidden] { display: none; }
+
 .cycle-reset {
   display: flex;
   align-items: center;

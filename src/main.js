@@ -22,27 +22,65 @@ const doodlesDirectory = () => path.join(app.getPath('userData'), 'doodles');
 let mainWindow;
 let breakWindow;
 let breakTimeout;
-let breakEndsAt;
+// What the open break window is showing ("protected:<endsAt>" or "doodle:<id>"), so repeat requests reuse it.
+let breakWindowKey;
+let breakWindowIsDoodle = false;
+
+const MAX_BREAK_SECONDS = 90 * 60;
+const clampSeconds = (value, minimum = 1) => Math.min(Math.max(Math.round(Number(value)) || 0, minimum), MAX_BREAK_SECONDS);
+const doodleIdOf = (value) => (Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : undefined);
+const breakTypeOf = (value) => (value === 'long' ? 'long' : 'short');
 
 function closeBreakWindow() {
   clearTimeout(breakTimeout);
-  breakEndsAt = undefined;
+  breakWindowKey = undefined;
+  breakWindowIsDoodle = false;
   if (!breakWindow || breakWindow.isDestroyed()) return;
   const windowToClose = breakWindow;
   breakWindow = null;
   windowToClose.destroy();
 }
 
-// endsAt is the renderer's wall-clock end time, so both windows count down to the same moment.
-function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType, durationSeconds }) {
+function loadBreakPage(window, query) {
+  const params = Object.fromEntries(Object.entries(query)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .map(([key, value]) => [key, String(value)]));
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    const url = new URL('break.html', MAIN_WINDOW_VITE_DEV_SERVER_URL);
+    Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+    window.loadURL(url.toString());
+  } else {
+    window.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/break.html`), { query: params });
+  }
+}
+
+function trackBreakWindow(thisWindow, key, isDoodle) {
+  breakWindow = thisWindow;
+  breakWindowKey = key;
+  breakWindowIsDoodle = isDoodle;
+  thisWindow.once('ready-to-show', () => {
+    if (thisWindow.isDestroyed()) return;
+    thisWindow.show();
+    thisWindow.focus();
+  });
+  // Only clear the reference if it still points at this window, not a replacement opened since.
+  thisWindow.on('closed', () => {
+    if (breakWindow !== thisWindow) return;
+    breakWindow = null;
+    breakWindowKey = undefined;
+    breakWindowIsDoodle = false;
+  });
+}
+
+// Protected break: full screen, always on top, hard to dismiss. endsAt is the renderer's wall-clock end time,
+// so both windows count down to the same moment.
+function createBreakWindow({ endsAt: requestedEndsAt, type, durationSeconds, id }) {
   const now = Date.now();
-  const endsAt = Math.min(Math.max(Number(requestedEndsAt) || 0, now + 1000), now + 90 * 60 * 1000);
-  const type = requestedType === 'long' ? 'long' : 'short';
-  const total = String(Math.min(Math.max(Math.round(Number(durationSeconds)) || 1, 1), 90 * 60));
+  const endsAt = Math.min(Math.max(Number(requestedEndsAt) || 0, now + 1000), now + MAX_BREAK_SECONDS * 1000);
+  const key = `protected:${Number(requestedEndsAt)}`;
   // The renderer re-sends start when it restores a protected break; keep the window that is already up.
-  if (breakWindow && !breakWindow.isDestroyed() && breakEndsAt === Number(requestedEndsAt)) return;
+  if (breakWindow && !breakWindow.isDestroyed() && breakWindowKey === key) return;
   closeBreakWindow();
-  breakEndsAt = Number(requestedEndsAt);
   const targetDisplay = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const thisWindow = new BrowserWindow({
     x: targetDisplay.bounds.x,
@@ -61,33 +99,60 @@ function createBreakWindow({ endsAt: requestedEndsAt, type: requestedType, durat
     backgroundColor: '#101511',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
-  breakWindow = thisWindow;
-  breakWindow.setAlwaysOnTop(true, 'screen-saver');
-  breakWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  breakWindow.setKiosk(true);
-  breakWindow.once('ready-to-show', () => {
-    if (thisWindow.isDestroyed()) return;
-    thisWindow.show();
-    thisWindow.focus();
-  });
-  breakWindow.webContents.on('before-input-event', (event, input) => {
+  trackBreakWindow(thisWindow, key, false);
+  thisWindow.setAlwaysOnTop(true, 'screen-saver');
+  thisWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  thisWindow.setKiosk(true);
+  thisWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'Escape' || (input.meta && input.key.toLowerCase() === 'w') || (input.alt && input.key === 'F4')) event.preventDefault();
   });
-  // Only clear the reference if it still points at this window, not a replacement opened since.
-  breakWindow.on('closed', () => { if (breakWindow === thisWindow) breakWindow = null; });
-
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    const breakUrl = new URL('break.html', MAIN_WINDOW_VITE_DEV_SERVER_URL);
-    breakUrl.searchParams.set('endsAt', String(endsAt));
-    breakUrl.searchParams.set('type', type);
-    breakUrl.searchParams.set('total', total);
-    breakWindow.loadURL(breakUrl.toString());
-  } else {
-    breakWindow.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/break.html`), { query: { endsAt: String(endsAt), type, total } });
-  }
+  loadBreakPage(thisWindow, {
+    endsAt,
+    type: breakTypeOf(type),
+    total: clampSeconds(durationSeconds),
+    id: doodleIdOf(id) ?? doodleIdOf(requestedEndsAt),
+  });
 
   // Backstop in case the renderer never calls end (e.g. its window was closed).
   breakTimeout = setTimeout(closeBreakWindow, endsAt - now + 250);
+}
+
+// Unprotected break: the same doodle page in an ordinary window you can move, resize and close.
+// endsAt is null while the break is paused; remaining is then the time left.
+function openDoodleWindow({ id, type, endsAt, remaining, total } = {}) {
+  const doodleId = doodleIdOf(id);
+  if (!doodleId) return;
+  const key = `doodle:${doodleId}`;
+  if (breakWindow && !breakWindow.isDestroyed() && breakWindowKey === key) {
+    if (breakWindow.isMinimized()) breakWindow.restore();
+    breakWindow.focus();
+    return;
+  }
+  closeBreakWindow();
+  const display = mainWindow && !mainWindow.isDestroyed() ? screen.getDisplayMatching(mainWindow.getBounds()) : screen.getPrimaryDisplay();
+  const { workArea } = display;
+  const width = Math.min(1180, workArea.width - 40);
+  const height = Math.min(800, workArea.height - 40);
+  const thisWindow = new BrowserWindow({
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + (workArea.height - height) / 2),
+    width,
+    height,
+    minWidth: 860,
+    minHeight: 600,
+    show: false,
+    backgroundColor: '#101511',
+    webPreferences: { preload: path.join(__dirname, 'preload.js') },
+  });
+  trackBreakWindow(thisWindow, key, true);
+  loadBreakPage(thisWindow, {
+    windowed: 1,
+    id: doodleId,
+    type: breakTypeOf(type),
+    endsAt: Number(endsAt) > 0 ? Number(endsAt) : undefined,
+    remaining: clampSeconds(remaining, 0),
+    total: clampSeconds(total),
+  });
 }
 
 const createWindow = () => {
@@ -119,6 +184,22 @@ ipcMain.handle('break-enforcement:start', (_event, breakDetails) => {
 
 ipcMain.handle('break-enforcement:end', () => {
   closeBreakWindow();
+});
+
+const fromMainWindow = (event) => mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents;
+
+ipcMain.handle('doodle:open', (event, details) => {
+  if (fromMainWindow(event)) openDoodleWindow(details);
+});
+
+// Pausing, resuming or resetting a break moves its countdown; pass that on to an open doodle window.
+ipcMain.handle('doodle:update', (event, { endsAt, remaining, total } = {}) => {
+  if (!fromMainWindow(event) || !breakWindowIsDoodle || !breakWindow || breakWindow.isDestroyed()) return;
+  breakWindow.webContents.send('break:update', {
+    endsAt: Number(endsAt) > 0 ? Number(endsAt) : null,
+    remaining: clampSeconds(remaining, 0),
+    total: clampSeconds(total),
+  });
 });
 
 // Notifications are kept referenced until dismissed; otherwise they can be garbage-collected and lose their click handler.
@@ -170,6 +251,18 @@ const MAX_DOODLE_BYTES = 10 * 1024 * 1024;
 
 // Break doodles are kept as PNG files in the app's data folder, one per break, named by its end time.
 // png: null deletes the file (the page was cleared).
+// The break page loads its doodle back if it is reopened (or Seshd restarts) during the same break.
+ipcMain.handle('doodles:load', (event, { id, type } = {}) => {
+  if (!breakWindow || event.sender !== breakWindow.webContents) return null;
+  const doodleId = doodleIdOf(id);
+  if (!doodleId) return null;
+  try {
+    return fs.readFileSync(path.join(doodlesDirectory(), `${doodleId}-${breakTypeOf(type)}.png`));
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.handle('doodles:save', (event, { id, type, png } = {}) => {
   if (!breakWindow || event.sender !== breakWindow.webContents) return false;
   if (!Number.isSafeInteger(id) || id <= 0) return false;
