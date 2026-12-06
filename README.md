@@ -79,11 +79,26 @@ npm start
 | `npm run make` | Build installers: a Squirrel `.exe` on Windows, a `.zip` on macOS, a `.deb` on Linux |
 | `npm run icons` | Redraw the app icon in every format from `scripts/make-icons.js` (macOS only) |
 
-### Download a build
+### Download
 
-Every push to `main` builds Seshd for Windows, macOS and Linux on GitHub Actions. Open the [latest Build run](https://github.com/tannerrickert/seshd-study-timer/actions/workflows/build.yml) and download the installer for your system from **Artifacts**.
+Get the latest version for Windows, macOS (Apple silicon) or Linux from [**Releases**](https://github.com/tannerrickert/seshd-study-timer/releases/latest).
 
-The builds aren't code-signed yet, so your system will ask before opening them. On Windows, choose **More info → Run anyway**. On macOS, right-click the app and choose **Open**. macOS system notifications also need a signed build; until then Seshd uses its Dock badge instead.
+The builds aren't code-signed with a developer certificate yet, so your system will ask before opening them. On Windows, choose **More info → Run anyway**. On macOS, open the app once, then click **Open Anyway** in **System Settings → Privacy & Security**. macOS system notifications also need a signed build; until then Seshd uses its Dock badge instead.
+
+Every pull request and push to `main` also builds all three on [GitHub Actions](https://github.com/tannerrickert/seshd-study-timer/actions/workflows/build.yml), with the installers under each run's **Artifacts**.
+
+### Publish a new version
+
+1. Bump `version` in `package.json` (for example to `1.1.0`) in a pull request, and merge it.
+2. Tag the merged commit on `main` and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+
+GitHub Actions builds all three platforms and publishes the release with its downloads and notes. The tag has to match the version in `package.json`, or the release stops before publishing.
 
 ## Project layout
 
@@ -102,7 +117,7 @@ scripts/        Icon generator
 
 ## What's next
 
-- Signed and notarized builds, published as GitHub Releases
+- Signed and notarized builds
 - Deleting doodles from the collage
 - Optional sounds when a session ends
 

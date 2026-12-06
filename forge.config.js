@@ -1,5 +1,7 @@
 const { FusesPlugin } = require('@electron-forge/plugin-fuses');
 const { FuseV1Options, FuseVersion } = require('@electron/fuses');
+const { execFileSync } = require('node:child_process');
+const path = require('node:path');
 
 module.exports = {
   packagerConfig: {
@@ -15,6 +17,19 @@ module.exports = {
     extraResource: ['assets/icon.png'],
   },
   rebuildConfig: {},
+  hooks: {
+    // Packaging changes the app after Electron's built-in ad-hoc signature was made, which leaves it invalid,
+    // and macOS then calls a downloaded copy "damaged". Re-sign the finished app ad hoc so its signature is valid.
+    // (A real Developer ID signature is still needed to open without any warning.)
+    postPackage: async (_forgeConfig, { platform, outputPaths }) => {
+      if (platform !== 'darwin' || process.platform !== 'darwin') return;
+      for (const outputPath of outputPaths) {
+        const appPath = path.join(outputPath, 'Seshd.app');
+        execFileSync('codesign', ['--force', '--deep', '--sign', '-', appPath]);
+        execFileSync('codesign', ['--verify', '--deep', '--strict', appPath]);
+      }
+    },
+  },
   makers: [
     {
       name: '@electron-forge/maker-squirrel',
