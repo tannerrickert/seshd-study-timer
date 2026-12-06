@@ -6,13 +6,58 @@
     <title>Protected break · Seshd</title>
   </head>
   <body>
-    <main class="break-screen">
-      <span class="break-mark" aria-hidden="true">☘</span>
-      <p class="eyebrow">Protected break</p>
-      <h1 id="break-title">Step away for a moment.</h1>
-      <p class="break-copy">This time is yours. Look away from the screen, move, or take a breath.</p>
-      <p class="break-countdown" id="break-countdown" aria-live="polite">5:00</p>
-      <p class="break-footer">Seshd will return you to focus when your break is complete.</p>
+    <!-- Seedling icon, defined once and reused with <use href="#icon-seedling">. Swap the paths here to change it everywhere on this page. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="icon-seedling" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 21V10" />
+        <path d="M12 13.5C12 9.6 9.3 7 4.8 7c0 3.9 2.7 6.5 7.2 6.5Z" fill="currentColor" fill-opacity=".22" />
+        <path d="M12 10.5c0-3.7 2.5-6.5 6.9-6.5 0 3.8-2.5 6.5-6.9 6.5Z" fill="currentColor" fill-opacity=".22" />
+        <path d="M8.5 21h7" />
+      </symbol>
+    </svg>
+    <main class="break">
+      <section class="break-info">
+        <p class="break-kind"><span class="leaf" aria-hidden="true"><svg class="icon"><use href="#icon-seedling" /></svg></span><span id="break-kind">Short break</span></p>
+        <p class="break-countdown" id="break-countdown" aria-live="off">5:00</p>
+        <div class="break-progress" aria-hidden="true"><span id="break-progress-fill"></span></div>
+        <h1 id="break-title">Step away for a moment.</h1>
+        <p class="break-copy">Rest your eyes, stretch, take a slow breath. Or, if your hands want something to do, doodle. No one is grading this.</p>
+        <figure class="prompt">
+          <figcaption>If you need an idea</figcaption>
+          <p id="doodle-prompt">Something you can see from where you're sitting.</p>
+        </figure>
+        <p class="break-footer">Seshd brings you back to focus when the timer runs out. Anything you draw is kept for your garden.</p>
+      </section>
+
+      <section class="sketchbook" aria-label="Doodle canvas">
+        <div class="paper" id="paper">
+          <span class="tape tape-left" aria-hidden="true"></span>
+          <span class="tape tape-right" aria-hidden="true"></span>
+          <canvas id="doodle" aria-label="Drawing area"></canvas>
+          <p class="paper-hint" id="paper-hint" aria-hidden="true">draw anywhere</p>
+        </div>
+
+        <div class="toolbar" role="toolbar" aria-label="Drawing tools">
+          <div class="tool-group" role="group" aria-label="Ink color">
+            <button class="swatch" type="button" data-color="#2b2a26" aria-label="Ink" aria-pressed="true" style="--swatch: #2b2a26"></button>
+            <button class="swatch" type="button" data-color="#4f7a4a" aria-label="Moss" aria-pressed="false" style="--swatch: #4f7a4a"></button>
+            <button class="swatch" type="button" data-color="#b5573a" aria-label="Terracotta" aria-pressed="false" style="--swatch: #b5573a"></button>
+            <button class="swatch" type="button" data-color="#c79a2e" aria-label="Ochre" aria-pressed="false" style="--swatch: #c79a2e"></button>
+            <button class="swatch" type="button" data-color="#3f5f7a" aria-label="Slate blue" aria-pressed="false" style="--swatch: #3f5f7a"></button>
+          </div>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <div class="tool-group" role="group" aria-label="Brush size">
+            <button class="size" type="button" data-size="6" aria-label="Fine brush" aria-pressed="false" style="--dot: 4px"></button>
+            <button class="size" type="button" data-size="14" aria-label="Medium brush" aria-pressed="true" style="--dot: 8px"></button>
+            <button class="size" type="button" data-size="32" aria-label="Thick brush" aria-pressed="false" style="--dot: 14px"></button>
+          </div>
+          <span class="tool-divider" aria-hidden="true"></span>
+          <div class="tool-group">
+            <button class="tool-button" type="button" id="undo" disabled><span aria-hidden="true">↶</span> Undo</button>
+            <button class="tool-button" type="button" id="clear" disabled>Clear page</button>
+          </div>
+        </div>
+      </section>
     </main>
     <script type="module" src="/src/break.js"></script>
   </body>

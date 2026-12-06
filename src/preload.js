@@ -4,3 +4,7 @@ contextBridge.exposeInMainWorld('seshdBreak', {
   start: (breakDetails) => ipcRenderer.invoke('break-enforcement:start', breakDetails),
   end: () => ipcRenderer.invoke('break-enforcement:end'),
 });
+
+contextBridge.exposeInMainWorld('seshdDoodles', {
+  save: (doodle) => ipcRenderer.invoke('doodles:save', doodle),
+});
