@@ -1,11 +1,13 @@
-# Builds Seshd on Windows, macOS and Linux, and attaches the installers to the run.
-# Download them from the run's "Artifacts" section on GitHub (Actions tab).
+# Builds Seshd on Windows, macOS and Linux and attaches the installers to the run
+# (download them from the run's "Artifacts" section on GitHub's Actions tab).
+# Pushing a version tag such as v1.2.0 also publishes them as a GitHub Release.
 name: Build
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -53,3 +55,47 @@ jobs:
             out/make/**/*.deb
           if-no-files-found: error
           retention-days: 30
+
+  # Gathers the three installers under clear names. Runs on every build so the step is always tested;
+  # only a version tag publishes them.
+  release:
+    name: Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json version $version. Bump the version first."
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Name the release files
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir release
+          cp "$(find artifacts/Seshd-windows -name '*Setup.exe' | head -n 1)" "release/Seshd-$version-windows-setup.exe"
+          cp "$(find artifacts/Seshd-macos -name '*.zip' | head -n 1)" "release/Seshd-$version-macos-apple-silicon.zip"
+          cp "$(find artifacts/Seshd-linux -name '*.deb' | head -n 1)" "release/Seshd-$version-linux-amd64.deb"
+          ls -l release
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "Seshd $GITHUB_REF_NAME" \
+            --notes-file .github/release-notes.md \
+            --generate-notes \
+            --verify-tag
